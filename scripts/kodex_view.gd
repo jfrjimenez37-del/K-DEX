@@ -1,0 +1,305 @@
+class_name KodexView
+extends Node2D
+## Dibujo de un Kódex en la arena.
+##
+## IMÁGENES DEL ANIME: si existe  res://assets/kodex/voltrion.png  (o pantorma.png)
+## se usa esa imagen (PNG con fondo transparente, personaje de cuerpo entero,
+## de pie, con los pies en el borde de abajo). Si no existe, se dibuja una
+## figura PROVISIONAL hecha por código.
+
+const HEIGHT := 230.0     # alto en pantalla de la imagen real, en píxeles lógicos
+
+var kind := "voltrion"
+var tex: Texture2D
+var main_col := Color.WHITE
+
+# Estado que la pantalla principal actualiza cada cuadro
+var st: int = Combat.St.CIRCLE
+var st_t := 0.0
+var flash := 0.0          # destello blanco al recibir un golpe (1 -> 0)
+var shield := 0.0
+var counter := 0.0
+var haste := 0.0
+var stun := 0.0
+var charge := 0.0         # 0..1 mientras carga el Especial
+var special_full := false
+var dir := Vector2.UP     # hacia el rival
+var vel := Vector2.ZERO
+var anim := 0.0
+var ko_t := -1.0
+
+var _polys: Array = []
+var _sil := false      # true = dibujar solo la silueta (estelas)
+
+
+func setup(k: String) -> void:
+	kind = k
+	main_col = Color("ffc93c") if k == "voltrion" else Color("ff3fd0")
+	var p := "res://assets/kodex/%s.png" % k
+	if ResourceLoader.exists(p):
+		tex = load(p)
+
+
+func _process(delta: float) -> void:
+	anim += delta
+	flash = maxf(0.0, flash - delta * 5.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	_polys.clear()
+	var ko := st == Combat.St.KO
+	var ko_k := clampf(ko_t / 0.6, 0.0, 1.0) if ko else 0.0
+
+	# Sombra
+	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.32))
+	draw_circle(Vector2.ZERO, 74.0, Color(0, 0, 0, 0.38))
+
+	# Aura al cargar el Especial
+	if charge > 0.0:
+		draw_set_transform(Vector2(0, -90), 0.0, Vector2.ONE)
+		var rr := 80.0 + 70.0 * charge
+		for i in 3:
+			draw_circle(Vector2.ZERO, rr * (1.0 - i * 0.22), Color(main_col, 0.10 + 0.08 * i))
+		for i in 12:
+			var a := anim * 3.0 + TAU * i / 12.0
+			var d := Vector2.from_angle(a)
+			var r0 := rr * (1.25 - 0.5 * fposmod(anim * 2.0 + i * 0.37, 1.0))
+			draw_line(d * r0, d * (r0 + 26.0), Color(main_col, 0.85), 4.0, true)
+	elif special_full and not ko:
+		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.32))
+		draw_arc(Vector2.ZERO, 86.0 + 4.0 * sin(anim * 8.0), 0, TAU, 32, Color(main_col, 0.75), 5.0, true)
+
+	# Estelas de velocidad
+	if haste > 0.0 and vel.length() > 60.0 and not ko:
+		var back := -vel.normalized()
+		_sil = true
+		for i in 3:
+			draw_set_transform(back * (22.0 * (i + 1)), 0.0, Vector2.ONE)
+			_body(Color(GlyphArt.color("acelerar"), 0.20 - i * 0.05))
+		_sil = false
+		_polys.clear()
+
+	# Cuerpo
+	var sx := 1.0
+	var sy := 1.0 + 0.022 * sin(anim * 3.2)
+	var rot := 0.0
+	var off := Vector2.ZERO
+	match st:
+		Combat.St.WINDUP:
+			sx = 1.12
+			sy = 0.86
+			off = -dir * 10.0
+		Combat.St.APPROACH, Combat.St.SP_DASH:
+			sx = 0.94
+			sy = 1.08
+			rot = clampf(vel.x / 900.0, -0.3, 0.3)
+		Combat.St.RECOVER:
+			off = dir * 16.0 * maxf(0.0, 1.0 - st_t / 0.12)
+		Combat.St.DODGE:
+			rot = clampf(vel.x / 700.0, -0.5, 0.5)
+		Combat.St.STUN:
+			rot = 0.10 * sin(anim * 9.0)
+			sy = 0.95
+		Combat.St.SP_CHARGE:
+			off = Vector2(randf_range(-3, 3), randf_range(-3, 3)) * charge
+			sy = 0.92 + 0.04 * sin(anim * 30.0)
+	if ko:
+		rot = lerpf(0.0, PI * 0.5 * (1.0 if kind == "voltrion" else -1.0), ko_k)
+		off = Vector2(0, -20.0 * sin(ko_k * PI))
+	draw_set_transform(off, rot, Vector2(sx, sy))
+	var alpha := 1.0 - 0.45 * ko_k
+	_body(Color(1, 1, 1, alpha))
+	if flash > 0.0:
+		if tex != null:
+			draw_circle(Vector2(0, -HEIGHT * 0.5), HEIGHT * 0.5, Color(1, 1, 1, flash * 0.35))
+		for p in _polys:
+			draw_colored_polygon(p, Color(1, 1, 1, flash * 0.85))
+
+	# Efectos encima
+	draw_set_transform(Vector2(0, -95), 0.0, Vector2.ONE)
+	if shield > 0.0:
+		var sc := GlyphArt.color("escudo")
+		var k := minf(1.0, shield / 0.5)
+		var hex := PackedVector2Array()
+		for i in 7:
+			hex.append(Vector2.from_angle(TAU * i / 6.0 + anim * 0.6) * 128.0)
+		draw_colored_polygon(hex.slice(0, 6), Color(sc, 0.16 * k))
+		draw_polyline(hex, Color(sc, 0.9 * k), 5.0, true)
+		var hex2 := PackedVector2Array()
+		for i in 7:
+			hex2.append(Vector2.from_angle(TAU * i / 6.0 - anim * 0.9) * 108.0)
+		draw_polyline(hex2, Color(sc, 0.4 * k), 2.5, true)
+	if counter > 0.0:
+		var cc := GlyphArt.color("contraataque")
+		GlyphArt.draw_icon(self, "contraataque", Vector2.ZERO, 120.0, Color(cc, 0.75), 6.0, false, 0.0)
+		for i in 2:
+			var a0 := anim * 4.0 + PI * i
+			draw_arc(Vector2.ZERO, 132.0, a0, a0 + 1.6, 14, Color(cc, 0.9), 5.0, true)
+	if stun > 0.0 and not ko:
+		var uc := GlyphArt.color("aturdir")
+		for i in 3:
+			var a := anim * 5.0 + TAU * i / 3.0
+			var p := Vector2(cos(a) * 52.0, -118.0 + sin(a) * 14.0)
+			_star(p, 13.0, Color(uc.lightened(0.3), 1.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _tex_size() -> Vector2:
+	var sz := tex.get_size()
+	return Vector2(HEIGHT * sz.x / sz.y, HEIGHT)
+
+
+func _star(c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 8:
+		var rr := r if i % 2 == 0 else r * 0.42
+		pts.append(c + Vector2.from_angle(TAU * i / 8.0 + anim * 3.0) * rr)
+	draw_colored_polygon(pts, col)
+
+
+# --- ayudas de dibujo -------------------------------------------------------
+
+func _pv(a: Array, mirror := false) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, a.size(), 2):
+		out.append(Vector2(-a[i] if mirror else a[i], a[i + 1]))
+	return out
+
+
+func _p(a: Array, col: Color, tint: Color, edge := Color(0, 0, 0, 0), mirror := false) -> void:
+	var pts := _pv(a, mirror)
+	_polys.append(pts)
+	draw_colored_polygon(pts, tint if _sil else Color(col, col.a * tint.a))
+	if edge.a > 0.0 and not _sil:
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		draw_polyline(loop, Color(edge, edge.a * tint.a), 2.0, true)
+
+
+func _both(a: Array, col: Color, tint: Color, edge := Color(0, 0, 0, 0)) -> void:
+	_p(a, col, tint, edge, false)
+	_p(a, col, tint, edge, true)
+
+
+func _line(a: Array, col: Color, tint: Color, w: float, mirror := false) -> void:
+	if _sil:
+		return
+	draw_polyline(_pv(a, mirror), Color(col, col.a * tint.a), w, true)
+
+
+## Normal: `tint` solo aporta la transparencia. Con `_sil` activo se dibuja la
+## silueta entera del color `tint` (se usa para las estelas de velocidad).
+func _body(tint: Color) -> void:
+	if tex != null:
+		var tsz := _tex_size()
+		draw_texture_rect(tex, Rect2(Vector2(-tsz.x * 0.5, -tsz.y), tsz), false,
+				tint)
+		return
+	if kind == "voltrion":
+		_voltrion(tint)
+	else:
+		_pantorma(tint)
+
+
+# --- VOLTRION provisional: felino-caballero negro, venas doradas, melena de cuchillas
+
+func _voltrion(tint: Color) -> void:
+	var black := Color("15151d")
+	var plate := Color("262633")
+	var edge := Color("4a4a60")
+	var gold := Color("ffc93c")
+	var steel := Color("aab3c6")
+	var glow := 0.75 + 0.25 * sin(anim * 5.0)
+	var g2 := gold.lerp(Color("fff6c2"), glow - 0.5)
+
+	# Cola con cuchilla
+	_line([24, -74, 58, -70, 84, -86, 96, -112], black.lightened(0.08), tint, 11.0)
+	_p([90, -108, 104, -150, 112, -106], steel, tint, gold)
+
+	# Melena de cuchillas (detrás de la cabeza)
+	var hc := Vector2(0, -180)
+	for i in 9:
+		var a := deg_to_rad(-180.0 + i * 22.5)
+		var d := Vector2.from_angle(a)
+		var n := Vector2(-d.y, d.x)
+		var ln := (84.0 if i % 2 == 0 else 62.0) + 3.0 * sin(anim * 4.0 + i)
+		var b := hc + d * 22.0
+		var tip := hc + d * ln
+		_p([b.x + n.x * 10, b.y + n.y * 10, tip.x, tip.y, b.x - n.x * 10, b.y - n.y * 10],
+				steel if i % 2 == 0 else steel.darkened(0.25), tint, gold)
+
+	# Piernas y botas
+	_both([-40, -80, -8, -80, -10, -10, -44, -10], black, tint, edge)
+	_both([-50, -14, -6, -14, -4, 0, -54, 0], plate, tint, edge)
+	_both([-54, 0, -50, -10, -44, 0], gold, tint)
+	# Brazos y guanteletes
+	_both([-76, -128, -52, -132, -50, -82, -72, -78], black, tint, edge)
+	_both([-80, -84, -46, -86, -44, -58, -82, -56], plate, tint, edge)
+	_both([-82, -56, -76, -44, -70, -56, -64, -44, -58, -56], gold, tint)
+	# Torso
+	_p([-50, -152, 50, -152, 38, -74, -38, -74], black, tint, edge)
+	_p([-32, -144, 32, -144, 22, -92, 0, -82, -22, -92], plate, tint, edge)
+	# Hombreras con púa
+	_both([-46, -156, -90, -146, -80, -120, -46, -130], plate, tint, edge)
+	_both([-90, -146, -106, -172, -72, -150], steel, tint, gold)
+	# Cabeza
+	_both([-34, -196, -42, -236, -12, -208], black, tint, edge)
+	_both([-32, -202, -38, -226, -18, -208], gold.darkened(0.2), tint)
+	_p([-38, -192, -30, -208, 30, -208, 38, -192, 28, -162, 0, -148, -28, -162], black, tint, edge)
+	_p([-16, -208, 0, -216, 16, -208, 0, -196], plate, tint, gold)
+
+	# Venas doradas y ojos (solo con colores normales)
+	_line([0, -144, -8, -126, 6, -112, -5, -96, 0, -82], g2, tint, 3.5)
+	_line([-8, -126, -30, -134, -46, -146], g2, tint, 2.5)
+	_line([-8, -126, -30, -134, -46, -146], g2, tint, 2.5, true)
+	_line([-24, -78, -30, -52, -22, -34, -28, -14], g2, tint, 2.5)
+	_line([-24, -78, -30, -52, -22, -34, -28, -14], g2, tint, 2.5, true)
+	_line([-64, -126, -58, -106, -66, -90], g2, tint, 2.5)
+	_line([-64, -126, -58, -106, -66, -90], g2, tint, 2.5, true)
+	if not _sil:
+		for m in [false, true]:
+			draw_colored_polygon(_pv([-26, -188, -8, -180, -10, -173, -24, -178], m), Color(g2, tint.a))
+		draw_colored_polygon(_pv([-5, -166, 5, -166, 0, -158]), Color(gold, tint.a))
+
+
+# --- PANTORMA provisional: pantera violeta agazapada, ojos magenta
+
+func _pantorma(tint: Color) -> void:
+	var body := Color("2b1746")
+	var dark := Color("1c0e30")
+	var light := Color("41246b")
+	var edge := Color("6a3fa8")
+	var mag := Color("ff3fd0")
+	var glow := 0.75 + 0.25 * sin(anim * 4.0 + 1.0)
+	var m2 := mag.lerp(Color("ffd0f5"), glow - 0.5)
+	var sway := 10.0 * sin(anim * 2.4)
+
+	# Cola
+	_line([46, -74, 86, -70, 112, -98, 104 + sway, -138, 124 + sway, -164], body.lightened(0.05), tint, 13.0)
+	_p([112 + sway, -160, 130 + sway, -190, 136 + sway, -158], mag, tint)
+	# Lomo
+	_p([-74, -70, -60, -112, 0, -128, 60, -112, 74, -70, 56, -28, -56, -28], dark, tint, edge)
+	# Hombros
+	_both([-80, -98, -58, -124, -30, -108, -34, -70, -76, -70], light, tint, edge)
+	# Patas delanteras y garras
+	_both([-70, -84, -36, -84, -32, -12, -70, -12], body, tint, edge)
+	_both([-78, -16, -26, -16, -24, 0, -80, 0], light, tint, edge)
+	_both([-78, 0, -72, -12, -66, 0, -60, -12, -54, 0, -48, -12, -42, 0], Color("f4e9ff"), tint)
+	# Orejas
+	_both([-46, -122, -56, -152, -22, -134], body, tint, edge)
+	_both([-44, -128, -50, -144, -30, -134], mag.darkened(0.35), tint)
+	# Cabeza
+	_p([-46, -112, -30, -132, 30, -132, 46, -112, 40, -78, 16, -54, -16, -54, -40, -78], body, tint, edge)
+	_p([-18, -80, 18, -80, 12, -58, -12, -58], light, tint)
+
+	_line([0, -130, 0, -108], m2, tint, 3.5)
+	_line([-14, -128, -10, -112], m2, tint, 2.5)
+	_line([-14, -128, -10, -112], m2, tint, 2.5, true)
+	_line([-62, -116, -52, -100, -58, -84], m2, tint, 2.5)
+	_line([-62, -116, -52, -100, -58, -84], m2, tint, 2.5, true)
+	if not _sil:
+		for m in [false, true]:
+			draw_colored_polygon(_pv([-34, -104, -10, -94, -12, -86, -30, -92], m), Color(m2, tint.a))
+			draw_colored_polygon(_pv([-10, -62, -6, -48, -2, -62], m), Color(1, 1, 1, tint.a))
+		draw_colored_polygon(_pv([-6, -76, 6, -76, 0, -68]), Color(mag, tint.a))

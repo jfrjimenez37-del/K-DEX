@@ -1,0 +1,2 @@
+Pon aqui voltrion.png y pantorma.png (PNG con fondo transparente, cuerpo entero, de pie,
+con los pies tocando el borde de abajo). El juego los usa solo, sin tocar codigo.
