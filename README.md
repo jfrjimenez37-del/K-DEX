@@ -1,4 +1,4 @@
-# KÓDEX — Prototipo de combate (v0.1)
+# KÓDEX — Prototipo de combate (v0.2)
 
 Una sola pelea para probar una sola cosa: **si pelear es divertido**.
 Voltrion (tu Kódex) contra Pantorma (Kódex rival). Sin historia, menús, progresión ni tienda.
@@ -35,18 +35,24 @@ Después de cambiar números hay que volver a generar el APK (ver abajo).
 
 ## Poner las imágenes del anime
 
-Ahora mismo **todo el arte y el sonido son provisionales** (dibujados y sintetizados por código):
+Voltrion ya usa el dibujo real. **El resto del arte y el sonido son provisionales** (dibujados y sintetizados por código):
 
 | Qué | Estado | Dónde va el definitivo |
 |---|---|---|
-| Voltrion | Provisional (figura hecha con formas) | `assets/kodex/voltrion.png` |
+| Voltrion | **Arte real** (original en `docs/arte_original/`) | `assets/kodex/voltrion.png` |
 | Pantorma | Provisional (figura hecha con formas) | `assets/kodex/pantorma.png` |
 | Fondo de la arena | Provisional | se dibuja en `scripts/main.gd` (`_draw_bg`) |
 | Símbolos de los 7 Glifos | Provisionales | se dibujan en `scripts/glyph_art.gd` |
 | Sonidos y música | Provisionales | `assets/sfx/*.wav` |
 | Icono de la app | Provisional | `assets/icon/` |
 
-Para Voltrion y Pantorma basta con poner un PNG con **fondo transparente**, el personaje **de cuerpo entero y de pie**, con los pies tocando el borde de abajo. El juego lo usa solo; no hay que tocar código.
+Para poner un Kódex basta un dibujo con **fondo blanco liso**, de **cuerpo entero** y **mirando a la derecha**. Esta herramienta le quita el fondo, lo recorta y lo deja listo; el juego lo usa solo, sin tocar código:
+
+```
+python3 tools/prep_kodex.py docs/arte_original/pantorma.webp pantorma
+```
+
+(Si el dibujo mira a la izquierda, añade `--espejo` al final.)
 
 ## Qué hay en cada archivo
 
@@ -60,15 +66,15 @@ Para Voltrion y Pantorma basta con poner un PNG con **fondo transparente**, el p
 | `scripts/sfx.gd` | Sonidos |
 | `tests/sim.gd` | Simula cientos de peleas para medir el balance |
 | `tests/shots.gd` | Juega una pelea sola y guarda capturas |
-| `tools/` | Generadores de sonidos e icono, y la llave de firma de prueba |
+| `tools/` | Preparar imágenes de Kódex, generar sonidos e icono, y la llave de firma de prueba |
 
 ## Balance medido (300 peleas simuladas por estilo de juego)
 
 | Cómo juegas | Ganas | Duración media |
 |---|---|---|
 | Sin lanzar ningún Glifo | 0% | 47 s |
-| Lanzando Glifos al azar | 41% | 83 s |
-| Reaccionando a los avisos y guardando el Remate | 100% | 75 s |
+| Lanzando Glifos al azar | 46% | 83 s |
+| Reaccionando a los avisos y guardando el Remate | 99% | 76 s |
 
 Es decir: tus decisiones deciden la pelea. Para repetir la medición:
 

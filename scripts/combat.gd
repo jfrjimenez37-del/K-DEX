@@ -6,8 +6,8 @@ extends RefCounted
 ## Todos los números vienen de res://balance.gd.
 
 const ARENA := Vector2(600.0, 520.0)   # tamaño lógico de la arena
-const ALCANCE := 175.0                 # distancia a la que un golpe llega
-const LADO := 150.0                    # el atacante se planta a un lado del rival, no encima
+const ALCANCE := 215.0                 # distancia a la que un golpe llega
+const LADO := 185.0                    # el atacante se planta a un lado del rival, no encima
 
 enum St { CIRCLE, APPROACH, WINDUP, RECOVER, RETREAT, DODGE, STUN, SP_CHARGE, SP_DASH, KO }
 
@@ -172,10 +172,10 @@ func _separate(dt: float) -> void:
 	var a := f[0]
 	var b := f[1]
 	var d := a.pos - b.pos
-	if absf(d.y) > 110.0 or absf(d.x) >= 125.0:
+	if absf(d.y) > 110.0 or absf(d.x) >= 155.0:
 		return
 	var dir := signf(d.x) if absf(d.x) > 1.0 else a.atk_side
-	var push := (125.0 - absf(d.x)) * 0.5 * minf(1.0, dt * 12.0) * dir
+	var push := (155.0 - absf(d.x)) * 0.5 * minf(1.0, dt * 12.0) * dir
 	a.pos.x += push
 	b.pos.x -= push
 	_clamp(a)

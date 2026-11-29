@@ -1,2 +1,6 @@
-Pon aqui voltrion.png y pantorma.png (PNG con fondo transparente, cuerpo entero, de pie,
-con los pies tocando el borde de abajo). El juego los usa solo, sin tocar codigo.
+Aqui van voltrion.png y pantorma.png: PNG con fondo transparente, cuerpo entero,
+mirando a la DERECHA y con los pies tocando el borde de abajo.
+El juego los usa solo, sin tocar codigo.
+
+Para prepararlos desde un dibujo con fondo blanco:
+  python3 tools/prep_kodex.py docs/arte_original/<dibujo> voltrion

@@ -4,13 +4,16 @@ extends Node2D
 ##
 ## IMÁGENES DEL ANIME: si existe  res://assets/kodex/voltrion.png  (o pantorma.png)
 ## se usa esa imagen (PNG con fondo transparente, personaje de cuerpo entero,
-## de pie, con los pies en el borde de abajo). Si no existe, se dibuja una
-## figura PROVISIONAL hecha por código.
+## mirando a la DERECHA, con los pies en el borde de abajo). Para prepararla
+## desde un dibujo con fondo blanco: tools/prep_kodex.py. Si no existe, se
+## dibuja una figura PROVISIONAL hecha por código.
 
-const HEIGHT := 230.0     # alto en pantalla de la imagen real, en píxeles lógicos
+const HEIGHT := 300.0     # alto en pantalla de la imagen real, en píxeles lógicos
 
 var kind := "voltrion"
 var tex: Texture2D
+var sil_tex: Texture2D    # silueta blanca de la imagen (destello de golpe y estelas)
+var face := 1.0           # 1 mira a la derecha, -1 a la izquierda
 var main_col := Color.WHITE
 
 # Estado que la pantalla principal actualiza cada cuadro
@@ -38,11 +41,34 @@ func setup(k: String) -> void:
 	var p := "res://assets/kodex/%s.png" % k
 	if ResourceLoader.exists(p):
 		tex = load(p)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_make_silhouette()
+
+
+func _make_silhouette() -> void:
+	var img := tex.get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	img.clear_mipmaps()
+	img.resize(maxi(1, img.get_width() / 2), maxi(1, img.get_height() / 2), Image.INTERPOLATE_BILINEAR)
+	var data := img.get_data()
+	for i in range(0, data.size(), 4):
+		data[i] = 255
+		data[i + 1] = 255
+		data[i + 2] = 255
+	var out := Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, data)
+	out.generate_mipmaps()
+	sil_tex = ImageTexture.create_from_image(out)
 
 
 func _process(delta: float) -> void:
 	anim += delta
 	flash = maxf(0.0, flash - delta * 5.0)
+	if absf(dir.x) > 0.3 and st != Combat.St.KO:
+		face = signf(dir.x)
 	queue_redraw()
 
 
@@ -111,8 +137,8 @@ func _draw() -> void:
 	var alpha := 1.0 - 0.45 * ko_k
 	_body(Color(1, 1, 1, alpha))
 	if flash > 0.0:
-		if tex != null:
-			draw_circle(Vector2(0, -HEIGHT * 0.5), HEIGHT * 0.5, Color(1, 1, 1, flash * 0.35))
+		if tex != null and sil_tex != null:
+			draw_texture_rect(sil_tex, _tex_rect(), false, Color(1, 1, 1, flash * 0.85))
 		for p in _polys:
 			draw_colored_polygon(p, Color(1, 1, 1, flash * 0.85))
 
@@ -145,9 +171,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _tex_size() -> Vector2:
+## Rectángulo donde va la imagen: pies en el origen; ancho negativo = espejo.
+func _tex_rect() -> Rect2:
 	var sz := tex.get_size()
-	return Vector2(HEIGHT * sz.x / sz.y, HEIGHT)
+	var w := HEIGHT * sz.x / sz.y
+	return Rect2(Vector2(-w * 0.5, -HEIGHT), Vector2(w * face, HEIGHT))
 
 
 func _star(c: Vector2, r: float, col: Color) -> void:
@@ -192,9 +220,17 @@ func _line(a: Array, col: Color, tint: Color, w: float, mirror := false) -> void
 ## silueta entera del color `tint` (se usa para las estelas de velocidad).
 func _body(tint: Color) -> void:
 	if tex != null:
-		var tsz := _tex_size()
-		draw_texture_rect(tex, Rect2(Vector2(-tsz.x * 0.5, -tsz.y), tsz), false,
-				tint)
+		var r := _tex_rect()
+		if _sil and sil_tex != null:
+			draw_texture_rect(sil_tex, r, false, tint)
+			return
+		if sil_tex != null:
+			# Borde luminoso para que el personaje resalte sobre el fondo oscuro
+			var rim := Color(main_col, 0.55 * tint.a)
+			for i in 8:
+				var o := Vector2.from_angle(TAU * i / 8.0) * 3.5
+				draw_texture_rect(sil_tex, Rect2(r.position + o, r.size), false, rim)
+		draw_texture_rect(tex, r, false, tint)
 		return
 	if kind == "voltrion":
 		_voltrion(tint)

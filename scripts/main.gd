@@ -961,7 +961,7 @@ func _draw_over(ci: Node2D) -> void:
 				_text(ci, F_UI, lines[i], Vector2(cx, cy + 10 + i * 42), 27, Color("e6e2ff"), 1, 5, C_INK)
 			var pul := 0.6 + 0.4 * sin(ui_t * 5.0)
 			_text(ci, F_BIG, "TOCA PARA PELEAR", Vector2(cx, cy + 300), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
-			_text(ci, F_UI, "v0.1 · arte y sonido provisionales", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7d78a6"), 1)
+			_text(ci, F_UI, "v0.2 · Voltrion con arte real · resto provisional", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7d78a6"), 1)
 		Phase.INTRO:
 			var k2 := phase_t / 1.25
 			var a2 := 1.0 - maxf(0.0, (k2 - 0.75) / 0.25)
