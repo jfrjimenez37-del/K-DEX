@@ -1,4 +1,4 @@
-# KÓDEX — Prototipo de combate (v0.3)
+# KÓDEX — Prototipo de combate (v0.4)
 
 Una sola pelea para probar una sola cosa: **si pelear es divertido**.
 Voltrion (tu Kódex) contra Pantorma (Kódex rival). Sin historia, menús, progresión ni tienda.
@@ -35,14 +35,17 @@ Después de cambiar números hay que volver a generar el APK (ver abajo).
 
 ## Poner las imágenes del anime
 
-Voltrion y Pantorma ya usan los dibujos reales. **El resto del arte y el sonido son provisionales** (dibujados y sintetizados por código):
+Voltrion y Pantorma usan los dibujos reales. Los Glifos, el anillo de la arena y la barra de energía siguen el estilo del anime (referencias en `docs/referencias/`). **Los sonidos, la música y el icono son provisionales.**
+
+Colores del anime: los Glifos normales brillan en cian/turquesa; el dorado queda para Voltrion y su vínculo con el Cruzante (por eso el Remate es el único Glifo dorado); la energía es azul como el guantelete de Kai.
 
 | Qué | Estado | Dónde va el definitivo |
 |---|---|---|
 | Voltrion | **Arte real** (original en `docs/arte_original/`) | `assets/kodex/voltrion.png` |
 | Pantorma | **Arte real** (original en `docs/arte_original/`) | `assets/kodex/pantorma.png` |
-| Fondo de la arena | Provisional | se dibuja en `scripts/main.gd` (`_draw_bg`) |
-| Símbolos de los 7 Glifos | Provisionales | se dibujan en `scripts/glyph_art.gd` |
+| Fondo de la arena | Anillo de runas con el estilo del anime; ruinas provisionales | se dibuja en `scripts/main.gd` (`_draw_bg`) |
+| Símbolos de los 7 Glifos | Runas con el estilo del anime (diseño propio de cada símbolo) | se dibujan en `scripts/glyph_art.gd` |
+| Barra de energía | Con la forma del guantelete de Kai | se dibuja en `scripts/main.gd` (`_draw_hud`) |
 | Sonidos y música | Provisionales | `assets/sfx/*.wav` |
 | Icono de la app | Provisional | `assets/icon/` |
 

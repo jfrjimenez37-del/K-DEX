@@ -9,8 +9,11 @@ const F_UI: FontFile = preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
 const C_VOLT := Color("ffc93c")
 const C_PANT := Color("8a8fff")
-const C_ENERGY := Color("5fe3ff")
-const C_PANEL := Color("0d0a1c")
+const C_ENERGY := Color("38b6ff")        # azul del guantelete de Kai
+const C_STEEL := Color("24364f")         # armazón del guantelete
+const C_STEEL_EDGE := Color("5f88ba")
+const C_GLYPH := GlyphArt.TURQUESA       # energía de los Glifos
+const C_PANEL := Color("080b1c")
 const C_INK := Color("05040c")
 const SIDE_COL := [C_VOLT, C_PANT]
 
@@ -702,9 +705,9 @@ func _slant(ci: CanvasItem, r: Rect2, frac: float, col: Color, sl := 14.0) -> vo
 
 func _draw_bg(ci: Node2D) -> void:
 	var furia := combat != null and combat.furia and phase != Phase.TITLE
-	var top := Color("090616")
-	var mid := Color("1b1140") if not furia else Color("3a0f24")
-	var bot := Color("0a0716")
+	var top := Color("050816")
+	var mid := Color("121a3c") if not furia else Color("3a0f24")
+	var bot := Color("060917")
 	var m := 60.0
 	var hy := arena_rect.position.y - 40.0
 	ci.draw_polygon(PackedVector2Array([Vector2(-m, -m), Vector2(V.x + m, -m), Vector2(V.x + m, hy), Vector2(-m, hy)]),
@@ -712,13 +715,13 @@ func _draw_bg(ci: Node2D) -> void:
 	ci.draw_polygon(PackedVector2Array([Vector2(-m, hy), Vector2(V.x + m, hy), Vector2(V.x + m, V.y + m), Vector2(-m, V.y + m)]),
 			PackedColorArray([mid, mid, bot, bot]))
 	# Ruinas al fondo con marcas de energía
-	var glow := C_ENERGY if not furia else Color("ff5a5a")
+	var glow := C_GLYPH if not furia else Color("ff5a5a")
 	for i in 7:
 		var px := V.x * (i + 0.5) / 7.0 + sin(i * 2.3) * 18.0
 		var ph := 150.0 + 90.0 * absf(sin(i * 1.7 + 0.5))
 		var pw := 46.0 + 14.0 * sin(i * 3.1)
-		ci.draw_rect(Rect2(px - pw * 0.5, hy - ph, pw, ph + 40.0), Color("120c28"))
-		ci.draw_rect(Rect2(px - pw * 0.5 - 6.0, hy - ph - 10.0, pw + 12.0, 12.0), Color("181034"))
+		ci.draw_rect(Rect2(px - pw * 0.5, hy - ph, pw, ph + 40.0), Color("0b1230"))
+		ci.draw_rect(Rect2(px - pw * 0.5 - 6.0, hy - ph - 10.0, pw + 12.0, 12.0), Color("111a3e"))
 		var ga := 0.22 + 0.12 * sin(ui_t * 1.5 + i)
 		ci.draw_line(Vector2(px, hy - ph + 26.0), Vector2(px, hy - 20.0), Color(glow, ga), 3.0)
 		ci.draw_line(Vector2(px - 10.0, hy - ph * 0.6), Vector2(px + 10.0, hy - ph * 0.6), Color(glow, ga), 3.0)
@@ -728,20 +731,16 @@ func _draw_bg(ci: Node2D) -> void:
 	var ry := minf(arena_rect.size.y * 0.66, rx * 0.82)
 	var sq := ry / rx
 	ci.draw_set_transform(c, 0.0, Vector2(1.0, sq))
-	ci.draw_circle(Vector2.ZERO, rx, Color("171031") if not furia else Color("2a0c1e"))
-	ci.draw_circle(Vector2.ZERO, rx * 0.72, Color("1e1540") if not furia else Color("35101f"))
+	ci.draw_circle(Vector2.ZERO, rx, Color("0d1530") if not furia else Color("2a0c1e"))
+	ci.draw_circle(Vector2.ZERO, rx * 0.80, Color("131d44") if not furia else Color("35101f"))
 	var pulse := 0.5 + 0.5 * sin(ui_t * (2.0 if not furia else 6.0))
-	ci.draw_arc(Vector2.ZERO, rx * 0.98, 0, TAU, 64, Color(glow, 0.35 + 0.2 * pulse), 5.0, true)
-	ci.draw_arc(Vector2.ZERO, rx * 0.72, 0, TAU, 64, Color(glow, 0.22), 3.0, true)
-	ci.draw_arc(Vector2.ZERO, rx * 0.34, 0, TAU, 48, Color(glow, 0.18), 3.0, true)
-	var ids := ["rayo", "escudo", "curar", "acelerar", "aturdir", "contraataque", "remate"]
-	for i in 14:
-		var a := ui_t * 0.08 + TAU * i / 14.0
-		var p := Vector2.from_angle(a) * rx * 0.85
-		GlyphArt.draw_icon(ci, ids[i % ids.size()], p, 26.0, Color(glow, 0.22 + 0.1 * pulse), 3.0, false)
+	# Anillo de Glifos del anime: dos círculos con una banda de runas que gira
+	GlyphArt.rune_band(ci, Vector2.ZERO, rx * 0.98, rx * 0.80, 30, Color(glow, 0.10 + 0.05 * pulse), 12.0, ui_t * 0.06, 7)
+	GlyphArt.rune_band(ci, Vector2.ZERO, rx * 0.98, rx * 0.80, 30, Color(glow, 0.50 + 0.25 * pulse), 4.0, ui_t * 0.06, 7)
+	ci.draw_arc(Vector2.ZERO, rx * 0.34, 0, TAU, 48, Color(glow, 0.20), 3.0, true)
 	for i in 6:
 		var a2 := -ui_t * 0.05 + TAU * i / 6.0
-		ci.draw_line(Vector2.from_angle(a2) * rx * 0.34, Vector2.from_angle(a2) * rx * 0.72, Color(glow, 0.12), 3.0, true)
+		ci.draw_line(Vector2.from_angle(a2) * rx * 0.34, Vector2.from_angle(a2) * rx * 0.80, Color(glow, 0.12), 3.0, true)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for mo in motes:
 		var mp: Vector2 = mo["p"]
@@ -773,7 +772,7 @@ func _draw_hud(ci: Node2D) -> void:
 				34, Color.WHITE, 1, 6, C_INK)
 	# Tiempo y furia
 	var tsec := int(combat.time)
-	var tcol := Color("cfc8ee")
+	var tcol := Color("c8d6f0")
 	if combat.furia:
 		tcol = Color("ff5a5a").lerp(Color.WHITE, 0.5 + 0.5 * sin(ui_t * 10.0))
 	_text(ci, F_UI, "%d:%02d" % [tsec / 60, tsec % 60], Vector2(V.x - px, top_pad + 40.0), 34, tcol, 2, 6, C_INK)
@@ -788,35 +787,48 @@ func _draw_hud(ci: Node2D) -> void:
 	ci.draw_rect(Rect2(-40, py + 30.0, V.x + 80, V.y - py + 40.0), Color(C_PANEL, 0.96))
 	_fighter_bars(ci, 0, Vector2(px, y_pname - 46.0), bw, true)
 
-	# Energía
+	# Energía: la barra es el guantelete del Cruzante (docs/referencias/kai_guantelete.jpg):
+	# armazón de acero azulado con paneles de luz azul.
 	var e := combat.energy
 	var emax: int = Balance.ENERGIA["max"]
 	var ex := px
-	var ew := bw - 132.0
-	var seg := ew / emax
-	var eh := 34.0 + 6.0 * energy_pop
-	var ey := y_energy + 8.0 - 3.0 * energy_pop
+	var ew := bw - 142.0
+	var house := Rect2(ex, y_energy + 2.0, ew, 52.0)
+	_rrect(ci, house.grow(3.0), C_INK, 17.0)
+	_rrect(ci, house, C_STEEL, 14.0, C_STEEL_EDGE, 3.0)
+	_rrect(ci, house.grow(-7.0), Color("0a111f"), 9.0)
+	for bx in [house.position.x + 10.0, house.end.x - 10.0]:
+		for byy in [house.position.y + 10.0, house.end.y - 10.0]:
+			ci.draw_circle(Vector2(bx, byy), 2.2, Color("9dbbe0"))
+	var inner := house.grow(-11.0)
+	var seg := inner.size.x / emax
 	for i in emax:
-		var r2 := Rect2(ex + i * seg, ey, seg - 5.0, eh)
-		ci.draw_colored_polygon(PackedVector2Array([r2.position + Vector2(8, 0), r2.position + Vector2(r2.size.x, 0),
-				r2.end - Vector2(8, 0), r2.position + Vector2(0, r2.size.y)]), Color("1c1a3a"))
+		var r2 := Rect2(inner.position.x + i * seg + 2.0, inner.position.y, seg - 4.0, inner.size.y)
+		_rrect(ci, r2, Color("122036"), 5.0)
 		var f := clampf(e - i, 0.0, 1.0)
-		if f > 0.0:
-			var colf := C_ENERGY if f >= 1.0 else Color(C_ENERGY.darkened(0.45), 0.9)
-			var w := maxf(1.0, (r2.size.x - 8.0) * f)
-			ci.draw_colored_polygon(PackedVector2Array([r2.position + Vector2(8, 0), r2.position + Vector2(8.0 + w, 0),
-					r2.position + Vector2(w, r2.size.y), r2.position + Vector2(0, r2.size.y)]), colf)
-			if f >= 1.0:
-				ci.draw_line(r2.position + Vector2(10, 4), r2.position + Vector2(r2.size.x - 2.0, 4), Color(1, 1, 1, 0.55), 3.0)
-	_text(ci, F_BIG, "%d" % int(floor(e + 0.001)), Vector2(ex + ew + 34.0, y_energy + 42.0), 46, C_ENERGY, 1, 8, C_INK)
-	_text(ci, F_UI, "ENERGÍA", Vector2(ex + 4.0, y_energy + 2.0), 17, Color(C_ENERGY, 0.8))
+		if f >= 1.0:
+			_rrect(ci, r2.grow(3.0 * energy_pop), C_ENERGY, 5.0)
+			_rrect(ci, r2.grow(-4.0), Color(1, 1, 1, 0.10), 3.0, Color("c2f0ff"), 2.0)
+		elif f > 0.0:
+			var part := r2
+			part.size.x = maxf(4.0, r2.size.x * f)
+			_rrect(ci, part, Color(C_ENERGY.darkened(0.55), 0.95), 5.0)
+	# Núcleo del guantelete con la energía disponible
+	var core := Vector2(ex + ew + 40.0, y_energy + 28.0)
+	ci.draw_circle(core, 33.0 + 3.0 * energy_pop, C_INK)
+	ci.draw_circle(core, 30.0 + 3.0 * energy_pop, C_STEEL)
+	ci.draw_arc(core, 30.0 + 3.0 * energy_pop, 0, TAU, 32, C_STEEL_EDGE, 3.0, true)
+	ci.draw_circle(core, 22.0, Color("0a111f"))
+	ci.draw_arc(core, 22.0, 0, TAU, 32, Color(C_ENERGY, 0.9), 2.0, true)
+	_text(ci, F_BIG, "%d" % int(floor(e + 0.001)), core + Vector2(0, 13.0), 36, Color("c2f0ff"), 1, 6, C_INK)
+	_text(ci, F_UI, "ENERGÍA", Vector2(ex + 6.0, y_energy - 3.0), 16, Color(C_ENERGY, 0.9))
 	# Siguiente Glifo
 	var nx := combat.next_card()
 	if nx != "":
 		var nc := Vector2(V.x - px - 30.0, y_energy + 28.0)
-		ci.draw_circle(nc, 27.0, Color("16122b"))
+		ci.draw_circle(nc, 27.0, Color("0d1428"))
 		GlyphArt.draw_icon(ci, nx, nc, 23.0, Color(GlyphArt.color(nx), 0.9), 2.5)
-		_text(ci, F_UI, "SIGUE", nc + Vector2(0, -32.0), 16, Color("9d97c4"), 1)
+		_text(ci, F_UI, "SIGUE", nc + Vector2(0, -32.0), 16, Color("93a3c8"), 1)
 
 	# Cartas de Glifos
 	for i in 3:
@@ -829,11 +841,11 @@ func _fighter_bars(ci: CanvasItem, i: int, p: Vector2, bw: float, is_player: boo
 	var sh := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 7.0 * hp_shake[i]
 	_text(ci, F_BIG, String(x.cfg["nombre"]).to_upper(), p + Vector2(4.0, 40.0), 44, col, 0, 8, C_INK)
 	_text(ci, F_UI, "TU KÓDEX" if is_player else "KÓDEX RIVAL", p + Vector2(8.0 + F_BIG.get_string_size(String(x.cfg["nombre"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x + 10.0, 38.0),
-			18, Color("9d97c4"))
+			18, Color("93a3c8"))
 	# Vida
 	var r := Rect2(p + Vector2(0, 54.0) + sh, Vector2(bw, 36.0))
 	_slant(ci, r.grow(4.0), 1.0, C_INK)
-	_slant(ci, r, 1.0, Color("241b3f"))
+	_slant(ci, r, 1.0, Color("16203f"))
 	_slant(ci, r, ghost_hp[i], Color(1, 1, 1, 0.85))
 	var low := x.frac() < 0.3
 	var hc := col if not low else Color("ff3b3b").lerp(Color.WHITE, 0.35 + 0.35 * sin(ui_t * 12.0))
@@ -843,12 +855,12 @@ func _fighter_bars(ci: CanvasItem, i: int, p: Vector2, bw: float, is_player: boo
 	# Especial
 	var r2 := Rect2(p + Vector2(0, 100.0), Vector2(bw - 250.0, 16.0))
 	_slant(ci, r2.grow(3.0), 1.0, C_INK, 8.0)
-	_slant(ci, r2, 1.0, Color("1c1a3a"), 8.0)
+	_slant(ci, r2, 1.0, Color("131c36"), 8.0)
 	var full := x.special >= 100.0
 	var scol := Color("b9a7ff") if not full else Color.WHITE.lerp(col, 0.5 + 0.5 * sin(ui_t * 14.0))
 	_slant(ci, r2, x.special / 100.0, scol, 8.0)
 	var label := "ESPECIAL" if not full else "¡ESPECIAL LISTO!"
-	_text(ci, F_UI, label, Vector2(r2.end.x + 12.0, r2.position.y + 16.0), 20, scol if full else Color("9d97c4"))
+	_text(ci, F_UI, label, Vector2(r2.end.x + 12.0, r2.position.y + 16.0), 20, scol if full else Color("93a3c8"))
 	# Estados activos (a la derecha del nombre)
 	var cx := p.x + bw - (22.0 if is_player else 124.0)
 	var chips := [["escudo", x.shield_t], ["contraataque", x.counter_t], ["acelerar", x.haste_t], ["aturdir", x.stun_t]]
@@ -905,11 +917,11 @@ func _draw_card(ci: CanvasItem, i: int) -> void:
 		var pul := 0.5 + 0.5 * sin(ui_t * (5.0 if not urgent else 16.0) + i)
 		r.position.y -= 8.0 + (10.0 * pul if urgent else 0.0)
 		_rrect(ci, r.grow(7.0 + 4.0 * pul), Color(col if not urgent else Color.WHITE, 0.20 + 0.25 * pul), 22.0)
-	_rrect(ci, r, Color("17122e") if ok else Color("0f0c20"), 16.0, Color(col, 1.0 if ok else 0.35), 4.0)
+	_rrect(ci, r, Color("0f1830") if ok else Color("0a0f1e"), 16.0, Color(col, 1.0 if ok else 0.35), 4.0)
 	var mod := 1.0 if ok else 0.4
 	var c := r.position + Vector2(r.size.x * 0.5, 92.0)
 	ci.draw_circle(c, 62.0, Color(col, 0.13 * mod))
-	GlyphArt.draw_icon(ci, id, c, 56.0, Color(col, mod), 5.0, true, ui_t * 0.4 if ok else 0.0)
+	GlyphArt.draw_icon(ci, id, c, 56.0, col if ok else col.darkened(0.62), 5.0, true, ui_t * 0.4 if ok else 0.0)
 	_text(ci, F_BIG, GlyphArt.nombre(id).to_upper(), r.position + Vector2(r.size.x * 0.5, 190.0), 30 if id != "contraataque" else 25,
 			Color(1, 1, 1, 0.5 + 0.5 * mod), 1, 6, C_INK)
 	_text(ci, F_UI, GlyphArt.efecto(id), r.position + Vector2(r.size.x * 0.5, 218.0), 20, Color(col.lerp(Color.WHITE, 0.4), 0.5 + 0.5 * mod), 1)
@@ -946,8 +958,11 @@ func _draw_over(ci: Node2D) -> void:
 	match phase:
 		Phase.TITLE:
 			ci.draw_rect(Rect2(-60, -60, V.x + 120, V.y + 120), Color(C_INK, 0.86))
+			var rc := Vector2(cx, cy - 262.0)
+			GlyphArt.rune_band(ci, rc, 304.0, 264.0, 30, Color(C_GLYPH, 0.12), 12.0, ui_t * 0.08, 3)
+			GlyphArt.rune_band(ci, rc, 304.0, 264.0, 30, Color(C_GLYPH, 0.75), 4.0, ui_t * 0.08, 3)
 			_text(ci, F_BIG, "KÓDEX", Vector2(cx, cy - 300), 190, C_VOLT, 1, 20, C_INK)
-			_text(ci, F_UI, "PROTOTIPO DE COMBATE", Vector2(cx, cy - 250), 30, Color("cfc8ee"), 1)
+			_text(ci, F_UI, "PROTOTIPO DE COMBATE", Vector2(cx, cy - 250), 30, Color("c8d6f0"), 1)
 			_text(ci, F_BIG, "VOLTRION", Vector2(cx - 60, cy - 130), 64, C_VOLT, 2, 10, C_INK)
 			_text(ci, F_BIG, "VS", Vector2(cx, cy - 136), 44, Color.WHITE, 1, 8, C_INK)
 			_text(ci, F_BIG, "PANTORMA", Vector2(cx + 60, cy - 130), 64, C_PANT, 0, 10, C_INK)
@@ -958,10 +973,10 @@ func _draw_over(ci: Node2D) -> void:
 				"Mira los avisos del rival y reacciona a tiempo.",
 			]
 			for i in lines.size():
-				_text(ci, F_UI, lines[i], Vector2(cx, cy + 10 + i * 42), 27, Color("e6e2ff"), 1, 5, C_INK)
+				_text(ci, F_UI, lines[i], Vector2(cx, cy + 96 + i * 42), 27, Color("e2ecff"), 1, 5, C_INK)
 			var pul := 0.6 + 0.4 * sin(ui_t * 5.0)
-			_text(ci, F_BIG, "TOCA PARA PELEAR", Vector2(cx, cy + 300), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
-			_text(ci, F_UI, "v0.3 · Voltrion y Pantorma con arte real", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7d78a6"), 1)
+			_text(ci, F_BIG, "TOCA PARA PELEAR", Vector2(cx, cy + 340), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
+			_text(ci, F_UI, "v0.4 · Glifos y guantelete con el estilo del anime", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7388ad"), 1)
 		Phase.INTRO:
 			var k2 := phase_t / 1.25
 			var a2 := 1.0 - maxf(0.0, (k2 - 0.75) / 0.25)

@@ -1,22 +1,61 @@
 class_name GlyphArt
 extends RefCounted
-## Dibujo provisional de cada Glifo (símbolos de energía dentro de un anillo
-## roto, como runas de la civilización antigua). Todo se dibuja por código
-## para poder cambiarlo luego por los Glifos reales del anime.
+## Dibujo de los Glifos, siguiendo el anillo de Glifos del anime
+## (docs/referencias/eyecatch_anillo_glifos.jpg): runas de trazo grueso con
+## puntas redondeadas y brillo de neón, dentro de un doble anillo con runas
+## pequeñas.
+##
+## Colores del anime: los Glifos normales brillan en cian/turquesa. El dorado
+## se reserva para Voltrion y su vínculo con el Cruzante: por eso el Remate,
+## el Glifo que decide la pelea, es el único dorado.
+
+const TURQUESA := Color("3df5d0")     # color base de la energía de los Glifos
+const DORADO := Color("ffc93c")
 
 const COLOR := {
-	"rayo": Color("ffd23f"),
-	"escudo": Color("4fd8ff"),
-	"curar": Color("5dff8f"),
-	"acelerar": Color("ff9a3d"),
-	"aturdir": Color("c98bff"),
-	"contraataque": Color("ff6f91"),
-	"remate": Color("ff3b3b"),
+	"rayo": Color("7ff3ff"),
+	"escudo": Color("46e3f0"),
+	"curar": Color("4dffb4"),
+	"acelerar": Color("3df5d0"),
+	"aturdir": Color("58cdf8"),
+	"contraataque": Color("38e8e0"),
+	"remate": Color("ffc93c"),
 }
+
+## Cada runa es una lista de trazos; cada trazo es una lista de puntos x,y
+## en una cuadrícula de -1 a 1 (y hacia abajo).
+const RUNAS := {
+	# Rayo: un relámpago en zigzag y una chispa
+	"rayo": [[0.30, -1.0, -0.45, 0.05, 0.40, -0.10, -0.30, 1.0], [0.72, 0.62, 0.72, 0.64]],
+	# Escudo: una barrera abierta por arriba con un sello dentro
+	"escudo": [[-0.25, -0.85, -0.75, -0.85, -0.75, 0.25, 0.0, 0.95, 0.75, 0.25, 0.75, -0.85, 0.25, -0.85],
+			[0.0, -0.40, 0.0, 0.30]],
+	# Curar: una cruz de vida sostenida por un cuenco
+	"curar": [[0.0, -0.95, 0.0, 0.10], [-0.50, -0.42, 0.50, -0.42],
+			[-0.80, 0.20, -0.80, 0.50, -0.40, 0.92, 0.40, 0.92, 0.80, 0.50, 0.80, 0.20]],
+	# Acelerar: dos puntas de flecha subiendo y su estela
+	"acelerar": [[-0.70, -0.20, 0.0, -0.90, 0.70, -0.20], [-0.70, 0.45, 0.0, -0.25, 0.70, 0.45],
+			[0.0, 0.55, 0.0, 0.95]],
+	# Aturdir: una espiral cuadrada que encierra
+	"aturdir": [[0.10, 0.05, 0.10, -0.32, -0.38, -0.32, -0.38, 0.45, 0.58, 0.45, 0.58, -0.80, -0.82, -0.80, -0.82, 0.92,
+			0.30, 0.92]],
+	# Contraataque: dos ganchos que se devuelven el golpe
+	"contraataque": [[-0.80, 0.05, -0.80, -0.62, 0.55, -0.62], [0.20, -0.95, 0.55, -0.62, 0.20, -0.29],
+			[0.80, -0.05, 0.80, 0.62, -0.55, 0.62], [-0.20, 0.95, -0.55, 0.62, -0.20, 0.29]],
+	# Remate: una hoja que cae, con su guarda
+	"remate": [[0.0, -1.0, 0.0, 0.95], [-0.55, -0.50, 0.55, -0.50], [-0.42, 0.50, 0.0, 0.95, 0.42, 0.50],
+			[-0.72, 0.05, -0.72, 0.07], [0.72, 0.05, 0.72, 0.07]],
+}
+
+## Trazos posibles de las runas pequeñas del anillo (puntos de una cuadrícula 3x3).
+const _MINI := [
+	[-1, -1, -1, 1], [1, -1, 1, 1], [0, -1, 0, 1], [-1, -1, 1, -1], [-1, 1, 1, 1], [-1, 0, 1, 0],
+	[-1, -1, 0, 0], [0, 0, 1, -1], [-1, 1, 0, 0], [0, 0, 1, 1], [-1, 0, 0, -1], [0, 1, 1, 0],
+]
 
 
 static func color(id: String) -> Color:
-	return COLOR.get(id, Color.WHITE)
+	return COLOR.get(id, TURQUESA)
 
 
 static func nombre(id: String) -> String:
@@ -49,77 +88,74 @@ static func _num(v: Variant) -> String:
 	return str(int(x)) if is_equal_approx(x, round(x)) else ("%.1f" % x)
 
 
-## Anillo roto con marcas: el "marco" común de todos los Glifos.
+## Un trazo con puntas y esquinas redondeadas.
+static func stroke(ci: CanvasItem, pts: PackedVector2Array, col: Color, w: float) -> void:
+	if pts.size() >= 2:
+		ci.draw_polyline(pts, col, w, true)
+	# Con color translúcido los círculos se verían como puntos más oscuros: se omiten.
+	if w >= 2.5 and col.a > 0.85:
+		for p in pts:
+			ci.draw_circle(p, w * 0.5, col)
+
+
+## Runa pequeña inventada a partir de un número (siempre sale la misma para el mismo número).
+static func mini_rune(ci: CanvasItem, seed_n: int, c: Vector2, size: float, rot: float, col: Color, w: float) -> void:
+	var h := hash(seed_n * 7919 + 101)
+	var n := 3 + (h % 2)
+	for k in n:
+		var seg: Array = _MINI[(h >> (k * 5 + 1)) % _MINI.size()]
+		var a := c + (Vector2(seg[0], seg[1]) * size * Vector2(0.62, 1.0)).rotated(rot)
+		var b := c + (Vector2(seg[2], seg[3]) * size * Vector2(0.62, 1.0)).rotated(rot)
+		ci.draw_line(a, b, col, w, true)
+
+
+## Banda de runas entre dos círculos, como el anillo del anime.
+static func rune_band(ci: CanvasItem, c: Vector2, r_out: float, r_in: float, count: int, col: Color, w: float,
+		rot := 0.0, seed_n := 0) -> void:
+	ci.draw_arc(c, r_out, 0, TAU, 72, col, w, true)
+	ci.draw_arc(c, r_in, 0, TAU, 72, col, w, true)
+	var mid := (r_out + r_in) * 0.5
+	var size := (r_out - r_in) * 0.30
+	for i in count:
+		var a := rot + TAU * i / count
+		mini_rune(ci, seed_n + i, c + Vector2.from_angle(a) * mid, size, a + PI * 0.5, col, maxf(1.0, w * 0.8))
+
+
+## Doble anillo de cada Glifo. En tamaños pequeños se simplifica a marcas.
 static func draw_ring(ci: CanvasItem, c: Vector2, r: float, col: Color, w: float, rot := 0.0) -> void:
-	for i in 3:
-		var a0 := rot + TAU * i / 3.0 + 0.22
-		ci.draw_arc(c, r, a0, a0 + TAU / 3.0 - 0.44, 14, col, w, true)
-	for i in 3:
-		var a := rot + TAU * i / 3.0
-		var d := Vector2.from_angle(a)
-		ci.draw_line(c + d * (r - w * 1.6), c + d * (r + w * 1.6), col, w, true)
-	for i in 12:
-		var a2 := -rot * 0.5 + TAU * i / 12.0
-		var d2 := Vector2.from_angle(a2)
-		ci.draw_line(c + d2 * (r * 0.80), c + d2 * (r * 0.86), Color(col, col.a * 0.55), maxf(1.0, w * 0.5), true)
+	if r >= 44.0:
+		rune_band(ci, c, r, r * 0.82, 12, Color(col, col.a * 0.9), maxf(1.5, w * 0.55), rot, 40)
+	else:
+		ci.draw_arc(c, r, 0, TAU, 32, col, maxf(1.5, w * 0.7), true)
+		for i in 8:
+			var d := Vector2.from_angle(rot + TAU * i / 8.0)
+			ci.draw_line(c + d * r * 0.80, c + d * r * 0.92, Color(col, col.a * 0.7), maxf(1.0, w * 0.5), true)
 
 
 static func draw_icon(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color, w: float,
 		ring := true, rot := 0.0) -> void:
 	if ring:
 		draw_ring(ci, c, r, col, w, rot)
-	var s := r * 0.62
-	match id:
-		"rayo":
-			var pts := PackedVector2Array([
-				c + Vector2(0.22, -1.0) * s, c + Vector2(-0.50, 0.12) * s, c + Vector2(0.02, 0.12) * s,
-				c + Vector2(-0.22, 1.0) * s, c + Vector2(0.50, -0.14) * s, c + Vector2(-0.02, -0.14) * s,
-			])
-			ci.draw_colored_polygon(pts, col)
-		"escudo":
-			var sh := PackedVector2Array()
-			for p in [Vector2(0, -1.0), Vector2(0.78, -0.62), Vector2(0.70, 0.30), Vector2(0, 1.0),
-					Vector2(-0.70, 0.30), Vector2(-0.78, -0.62), Vector2(0, -1.0)]:
-				sh.append(c + p * s)
-			ci.draw_polyline(sh, col, w, true)
-			ci.draw_line(c + Vector2(0, -0.55) * s, c + Vector2(0, 0.5) * s, col, w, true)
-			ci.draw_line(c + Vector2(-0.4, -0.15) * s, c + Vector2(0.4, -0.15) * s, col, w, true)
-		"curar":
-			var a := 0.26 * s
-			var b := 0.85 * s
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-a, -b), c + Vector2(a, -b), c + Vector2(a, -a), c + Vector2(b, -a),
-				c + Vector2(b, a), c + Vector2(a, a), c + Vector2(a, b), c + Vector2(-a, b),
-				c + Vector2(-a, a), c + Vector2(-b, a), c + Vector2(-b, -a), c + Vector2(-a, -a),
-			]), col)
-		"acelerar":
-			for i in 3:
-				var y := (0.62 - i * 0.62) * s
-				ci.draw_polyline(PackedVector2Array([
-					c + Vector2(-0.62 * s, y + 0.34 * s), c + Vector2(0, y - 0.28 * s),
-					c + Vector2(0.62 * s, y + 0.34 * s)]), col, w * 1.15, true)
-		"aturdir":
-			var sp := PackedVector2Array()
-			for i in 34:
-				var k := i / 33.0
-				sp.append(c + Vector2.from_angle(k * TAU * 2.25 - 1.2) * (0.1 + 0.9 * k) * s)
-			ci.draw_polyline(sp, col, w, true)
-			ci.draw_circle(c, w * 1.1, col)
-		"contraataque":
-			for i in 2:
-				var a0 := PI * i + 0.5
-				ci.draw_arc(c, s * 0.78, a0, a0 + PI * 0.78, 12, col, w * 1.1, true)
-				var tip := c + Vector2.from_angle(a0 + PI * 0.78) * s * 0.78
-				var tang := Vector2.from_angle(a0 + PI * 0.78 + PI * 0.5)
-				var nrm := Vector2.from_angle(a0 + PI * 0.78)
-				ci.draw_colored_polygon(PackedVector2Array([
-					tip + tang * s * 0.42, tip + nrm * s * 0.30, tip - nrm * s * 0.30]), col)
-		"remate":
-			for sx in [-1.0, 1.0]:
-				ci.draw_colored_polygon(PackedVector2Array([
-					c + Vector2(sx * -0.95, -0.95) * s, c + Vector2(sx * -0.70, -0.95) * s,
-					c + Vector2(sx * 0.95, 0.80) * s, c + Vector2(sx * 0.95, 0.95) * s,
-					c + Vector2(sx * 0.80, 0.95) * s, c + Vector2(sx * -0.95, -0.70) * s]), col)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(0, -0.42) * s, c + Vector2(0.42, 0) * s,
-				c + Vector2(0, 0.42) * s, c + Vector2(-0.42, 0) * s]), Color(1, 1, 1, col.a))
+	if not RUNAS.has(id):
+		return
+	var s := r * (0.55 if ring else 0.62)
+	var sw := maxf(2.0, w * 1.35)
+	var strokes: Array = RUNAS[id]
+	var packed: Array[PackedVector2Array] = []
+	for st in strokes:
+		var pts := PackedVector2Array()
+		for i in range(0, st.size(), 2):
+			pts.append(c + Vector2(st[i], st[i + 1]) * s)
+		packed.append(pts)
+	# Brillo de neón: el mismo trazo más ancho y transparente por debajo.
+	if r >= 30.0 and col.a > 0.3:
+		for pts in packed:
+			stroke(ci, pts, Color(col, col.a * 0.14), sw * 2.8)
+		for pts in packed:
+			stroke(ci, pts, Color(col, col.a * 0.22), sw * 1.8)
+	for pts in packed:
+		stroke(ci, pts, col, sw)
+	# Centro claro, como un tubo de luz
+	if r >= 44.0 and col.a > 0.6:
+		for pts in packed:
+			stroke(ci, pts, Color(1, 1, 1, col.a * 0.55), sw * 0.32)
