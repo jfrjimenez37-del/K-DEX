@@ -37,7 +37,7 @@ var _sil := false      # true = dibujar solo la silueta (estelas)
 
 func setup(k: String) -> void:
 	kind = k
-	main_col = Color("ffc93c") if k == "voltrion" else Color("ff3fd0")
+	main_col = Color("ffc93c") if k == "voltrion" else Color("8a8fff")
 	var p := "res://assets/kodex/%s.png" % k
 	if ResourceLoader.exists(p):
 		tex = load(p)

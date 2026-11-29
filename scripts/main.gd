@@ -8,7 +8,7 @@ const F_BIG: FontFile = preload("res://assets/fonts/Bangers-Regular.ttf")
 const F_UI: FontFile = preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
 const C_VOLT := Color("ffc93c")
-const C_PANT := Color("ff3fd0")
+const C_PANT := Color("8a8fff")
 const C_ENERGY := Color("5fe3ff")
 const C_PANEL := Color("0d0a1c")
 const C_INK := Color("05040c")
@@ -961,7 +961,7 @@ func _draw_over(ci: Node2D) -> void:
 				_text(ci, F_UI, lines[i], Vector2(cx, cy + 10 + i * 42), 27, Color("e6e2ff"), 1, 5, C_INK)
 			var pul := 0.6 + 0.4 * sin(ui_t * 5.0)
 			_text(ci, F_BIG, "TOCA PARA PELEAR", Vector2(cx, cy + 300), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
-			_text(ci, F_UI, "v0.2 · Voltrion con arte real · resto provisional", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7d78a6"), 1)
+			_text(ci, F_UI, "v0.3 · Voltrion y Pantorma con arte real", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7d78a6"), 1)
 		Phase.INTRO:
 			var k2 := phase_t / 1.25
 			var a2 := 1.0 - maxf(0.0, (k2 - 0.75) / 0.25)

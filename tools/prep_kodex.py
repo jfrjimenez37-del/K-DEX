@@ -7,7 +7,10 @@ Ej.:  python3 tools/prep_kodex.py docs/arte_original/voltrion.webp voltrion
 Sale: assets/kodex/<nombre>.png   (el juego la usa solo)
 
 La imagen original debe tener fondo blanco liso y el personaje mirando a la
-DERECHA (si mira a la izquierda, añade --espejo)."""
+DERECHA (si mira a la izquierda, añade --espejo).
+
+Si el personaje tiene partes casi blancas (placas, cuernos) y se le borran,
+sube el corte con --blanco 250 (por defecto 236; el fondo puro es 255)."""
 import os
 import sys
 
@@ -23,10 +26,13 @@ HUECO_MIN = 900     # huecos blancos cerrados más grandes que esto también se 
 def main():
     src, name = sys.argv[1], sys.argv[2]
     flip = "--espejo" in sys.argv
+    blanco = BLANCO
+    if "--blanco" in sys.argv:
+        blanco = int(sys.argv[sys.argv.index("--blanco") + 1])
     im = Image.open(src).convert("RGB")
     a = np.asarray(im).astype(np.float32)
     mn = a.min(axis=2)
-    white = mn >= BLANCO
+    white = mn >= blanco
     lab, n = ndimage.label(white)
     border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, border[border > 0])

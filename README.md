@@ -1,4 +1,4 @@
-# KÓDEX — Prototipo de combate (v0.2)
+# KÓDEX — Prototipo de combate (v0.3)
 
 Una sola pelea para probar una sola cosa: **si pelear es divertido**.
 Voltrion (tu Kódex) contra Pantorma (Kódex rival). Sin historia, menús, progresión ni tienda.
@@ -35,12 +35,12 @@ Después de cambiar números hay que volver a generar el APK (ver abajo).
 
 ## Poner las imágenes del anime
 
-Voltrion ya usa el dibujo real. **El resto del arte y el sonido son provisionales** (dibujados y sintetizados por código):
+Voltrion y Pantorma ya usan los dibujos reales. **El resto del arte y el sonido son provisionales** (dibujados y sintetizados por código):
 
 | Qué | Estado | Dónde va el definitivo |
 |---|---|---|
 | Voltrion | **Arte real** (original en `docs/arte_original/`) | `assets/kodex/voltrion.png` |
-| Pantorma | Provisional (figura hecha con formas) | `assets/kodex/pantorma.png` |
+| Pantorma | **Arte real** (original en `docs/arte_original/`) | `assets/kodex/pantorma.png` |
 | Fondo de la arena | Provisional | se dibuja en `scripts/main.gd` (`_draw_bg`) |
 | Símbolos de los 7 Glifos | Provisionales | se dibujan en `scripts/glyph_art.gd` |
 | Sonidos y música | Provisionales | `assets/sfx/*.wav` |
@@ -49,10 +49,12 @@ Voltrion ya usa el dibujo real. **El resto del arte y el sonido son provisionale
 Para poner un Kódex basta un dibujo con **fondo blanco liso**, de **cuerpo entero** y **mirando a la derecha**. Esta herramienta le quita el fondo, lo recorta y lo deja listo; el juego lo usa solo, sin tocar código:
 
 ```
-python3 tools/prep_kodex.py docs/arte_original/pantorma.webp pantorma
+python3 tools/prep_kodex.py docs/arte_original/voltrion.webp voltrion
+python3 tools/prep_kodex.py docs/arte_original/pantorma.png pantorma --espejo --blanco 250
 ```
 
-(Si el dibujo mira a la izquierda, añade `--espejo` al final.)
+- `--espejo`: si el dibujo mira a la izquierda.
+- `--blanco 250`: si el personaje tiene partes casi blancas (placas, cuernos) que no deben borrarse.
 
 ## Qué hay en cada archivo
 
