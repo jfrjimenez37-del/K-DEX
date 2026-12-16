@@ -17,6 +17,7 @@ var sel := ""                      # Glifo marcado en el editor
 var deny := 0.0                    # temblor de "no se puede"
 var deny_what := ""
 var t := 0.0
+var modo_t := 0.0                  # tiempo desde que se cambió de pantalla (evita toques dobles)
 
 var V := Vector2(720, 1280)
 var y0 := 36.0
@@ -54,6 +55,7 @@ func guardar() -> void:
 
 func update(dt: float) -> void:
 	t += dt
+	modo_t += dt
 	deny = maxf(0.0, deny - dt * 4.0)
 
 
@@ -99,6 +101,10 @@ func layout(view: Vector2, top_pad: float, bottom_pad: float) -> void:
 
 ## Devuelve "pelear" cuando se toca ¡PELEAR! con un mazo completo.
 func tap(p: Vector2) -> String:
+	# Justo después de cambiar de pantalla se ignoran los toques: LISTO y ¡PELEAR!
+	# están en el mismo sitio y un doble toque empezaría la pelea sin querer.
+	if modo_t < 0.3:
+		return ""
 	if modo == "mazo":
 		_tap_mazo(p)
 		return ""
@@ -116,6 +122,7 @@ func tap(p: Vector2) -> String:
 			return ""
 	if deck_rect.grow(8.0).has_point(p) or row_rect.has_point(p):
 		modo = "mazo"
+		modo_t = 0.0
 		sel = ""
 		m.snd("tick")
 		return ""
@@ -148,6 +155,7 @@ func _tap_mazo(p: Vector2) -> void:
 		if Ajustes.mazo_valido(mazo):
 			guardar()
 			modo = "prep"
+			modo_t = 0.0
 			m.snd("ready")
 		else:
 			_no("listo")
@@ -287,11 +295,22 @@ func _draw_mazo(ci: CanvasItem) -> void:
 		var sc := GlyphArt.color(sel)
 		m._text(ci, m.F_BIG, "%s  ·  COSTO %d" % [GlyphArt.nombre(sel).to_upper(), int(Balance.GLIFOS[sel]["costo"])],
 				info_rect.position + Vector2(18.0, 40.0), 32, sc)
+		# Por qué no se puede añadir
+		var why := ""
+		if mazo.count(sel) >= Ajustes.copias_max(sel):
+			why = "MÁXIMO %d" % Ajustes.copias_max(sel)
+		elif full:
+			why = "MAZO LLENO"
+		if why != "":
+			m._text(ci, m.F_UI, why, info_rect.position + Vector2(info_rect.size.x - 18.0, 38.0), 24, Color("ff7b7b"), 2)
 		ci.draw_multiline_string(m.F_UI, info_rect.position + Vector2(18.0, 68.0), GlyphArt.descripcion(sel),
 				HORIZONTAL_ALIGNMENT_LEFT, info_rect.size.x - 36.0, 24, 2, Color("e2ecff"))
 	else:
 		m._text(ci, m.F_UI, "Toca un Glifo para ver qué hace y añadirlo a tu mazo.", info_rect.position + Vector2(18.0, 50.0), 24, Color("93a3c8"))
-		m._text(ci, m.F_UI, "Puedes repetir un Glifo hasta %d veces. El Remate, solo una." % int(Balance.MAZO_REGLAS["copias_max"]),
+		var unicos: Array = []
+		for u in Balance.MAZO_REGLAS["unicos"]:
+			unicos.append(GlyphArt.nombre(u))
+		m._text(ci, m.F_UI, "Puedes repetir un Glifo hasta %d veces. Solo una: %s." % [int(Balance.MAZO_REGLAS["copias_max"]), ", ".join(unicos)],
 				info_rect.position + Vector2(18.0, 82.0), 22, Color("6f7fa6"))
 	var dr := done_rect
 	dr.position.x += _shake("listo")

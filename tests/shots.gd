@@ -15,6 +15,7 @@ var rival := "pantorma"
 var dificultad := "facil"
 var mazo: Array = []
 var fights := 0
+var solo_menus := false      # con "menus" al final: prueba solo las pantallas de antes de la pelea
 
 
 func _initialize() -> void:
@@ -23,13 +24,14 @@ func _initialize() -> void:
 		out_dir = args[0]
 	if args.size() > 2:
 		DisplayServer.window_set_size(Vector2i(int(args[1]), int(args[2])))
+	solo_menus = "menus" in args
 	bot = Bot.new(args[3] if args.size() > 3 else "listo", 42)
 	if args.size() > 4:
 		rival = args[4]
 	if args.size() > 5:
 		dificultad = args[5]
 	mazo = Balance.MAZO_INICIAL.duplicate()
-	if args.size() > 6:
+	if args.size() > 6 and args[6] != "menus":
 		mazo = Array(args[6].split(","))
 	Engine.max_fps = 60
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -62,31 +64,39 @@ func _process(dt: float) -> bool:
 	if frame == 60:
 		shot("preparar")
 		main.tap(prep.deck_rect.get_center())
-	if frame == 70:
+	if frame == 85:
 		# Quita dos cartas y toca Glifos nuevos: se ve el editor a medio armar
 		main.tap(prep.slot_rects[0].get_center())
 		main.tap(prep.slot_rects[0].get_center())
 		main.tap(prep.cell_rects[Balance.GLIFOS_ORDEN.find("quebrar")].get_center())
-	if frame == 80:
+	if frame == 95:
 		shot("mazo_falta_una")
 		main.tap(prep.done_rect.get_center())      # no debe dejar salir
 		assert(prep.modo == "mazo", "No se debe salir del editor con el mazo incompleto")
 		main.tap(prep.cell_rects[Balance.GLIFOS_ORDEN.find("drenar")].get_center())
 		main.tap(prep.cell_rects[Balance.GLIFOS_ORDEN.find("remate")].get_center())   # lleno y repetido: no entra
-	if frame == 90:
+	if frame == 105:
 		shot("mazo_lleno")
 		assert(prep.mazo.size() == 8, "El mazo no pasa de 8 cartas")
 		main.tap(prep.done_rect.get_center())
 		assert(prep.modo == "prep", "Con 8 cartas se sale del editor")
-	if frame == 100:
+		# Un doble toque en LISTO no debe empezar la pelea (¡PELEAR! queda justo debajo)
+		main.tap(prep.fight_rect.get_center())
+		if main.phase != main.Phase.PREP:
+			print("FALLA: el doble toque en LISTO empezó la pelea")
+			quit(1)
+	if frame == 110 and solo_menus:
+		print("OK menus")
+		quit(0)
+	if frame == 130:
 		prep.mazo = mazo.duplicate()
 		main.tap(prep.rival_rects[Balance.RIVALES_ORDEN.find(rival)].get_center())
 		main.tap(prep.dif_rects[Balance.DIFICULTAD_ORDEN.find(dificultad)].get_center())
-	if frame == 110:
+	if frame == 140:
 		shot("preparar_elegido")
 		main.tap(prep.fight_rect.get_center())
 		assert(main.phase == main.Phase.INTRO, "¡PELEAR! empieza la pelea")
-	if frame == 150:
+	if frame == 185:
 		shot("pelea_intro")
 	var c: Combat = main.combat
 	if main.phase == main.Phase.FIGHT:
