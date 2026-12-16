@@ -19,6 +19,11 @@ const COLOR := {
 	"acelerar": Color("3df5d0"),
 	"aturdir": Color("58cdf8"),
 	"contraataque": Color("38e8e0"),
+	"drenar": Color("52f2c0"),
+	"sobrecarga": Color("8ff0ff"),
+	"debilitar": Color("4fd6e8"),
+	"quebrar": Color("62e0ff"),
+	"canalizar": Color("4cc4ff"),
 	"remate": Color("ffc93c"),
 }
 
@@ -42,6 +47,21 @@ const RUNAS := {
 	# Contraataque: dos ganchos que se devuelven el golpe
 	"contraataque": [[-0.80, 0.05, -0.80, -0.62, 0.55, -0.62], [0.20, -0.95, 0.55, -0.62, 0.20, -0.29],
 			[0.80, -0.05, 0.80, 0.62, -0.55, 0.62], [-0.20, 0.95, -0.55, 0.62, -0.20, 0.29]],
+	# Drenar: dos puntas que tiran hacia un núcleo
+	"drenar": [[-0.95, -0.50, -0.42, 0.0, -0.95, 0.50], [0.95, -0.50, 0.42, 0.0, 0.95, 0.50],
+			[0.0, -0.30, 0.22, 0.0, 0.0, 0.30, -0.22, 0.0, 0.0, -0.30], [0.0, -0.95, 0.0, -0.62], [0.0, 0.62, 0.0, 0.95]],
+	# Sobrecarga: una celda llena con un rayo dentro y chispas arriba
+	"sobrecarga": [[-0.50, -0.62, -0.50, 0.92, 0.50, 0.92, 0.50, -0.62], [0.16, -0.50, -0.20, 0.12, 0.20, 0.12, -0.16, 0.66],
+			[-0.50, -0.62, -0.24, -0.95], [0.50, -0.62, 0.24, -0.95]],
+	# Debilitar: una escalera que baja
+	"debilitar": [[-0.90, -0.72, -0.28, -0.72, -0.28, -0.05, 0.34, -0.05, 0.34, 0.62, 0.92, 0.62],
+			[0.62, 0.34, 0.92, 0.62, 0.62, 0.90]],
+	# Quebrar: una barrera partida por una grieta
+	"quebrar": [[-0.22, -0.85, -0.78, -0.85, -0.78, 0.25, -0.26, 0.76], [0.34, -0.85, 0.78, -0.85, 0.78, 0.25, 0.30, 0.72],
+			[0.12, -1.0, -0.14, -0.36, 0.20, 0.02, -0.10, 0.50, 0.04, 0.96]],
+	# Canalizar: un embudo que concentra la energía
+	"canalizar": [[-0.82, -0.92, -0.82, -0.30, -0.26, 0.26, -0.26, 0.95], [0.82, -0.92, 0.82, -0.30, 0.26, 0.26, 0.26, 0.95],
+			[0.0, -0.78, 0.0, -0.12], [0.0, 0.50, 0.0, 0.52]],
 	# Remate: una hoja que cae, con su guarda
 	"remate": [[0.0, -1.0, 0.0, 0.95], [-0.55, -0.50, 0.55, -0.50], [-0.42, 0.50, 0.0, 0.95, 0.42, 0.50],
 			[-0.72, 0.05, -0.72, 0.07], [0.72, 0.05, 0.72, 0.07]],
@@ -80,6 +100,48 @@ static func efecto(id: String) -> String:
 			return "Devuelve el golpe"
 		"remate":
 			return "%d · x%s si débil" % [int(g["dano"]), _num(g["mult_si_debil"])]
+		"drenar":
+			return "Daña y cura %d" % int(g["dano"])
+		"sobrecarga":
+			return "Llena el Especial" if float(g["especial"]) >= 100.0 else "+%d de Especial" % int(g["especial"])
+		"debilitar":
+			return "Rival -%d%% %s s" % [int(round((1.0 - float(g["mult"])) * 100.0)), _num(g["duracion"])]
+		"quebrar":
+			return "Sin escudo ni cura"
+		"canalizar":
+			return "Energía x%s %s s" % [_num(g["mult"]), _num(g["duracion"])]
+	return ""
+
+
+## Frase completa de lo que hace el Glifo (pantalla de armar el mazo).
+static func descripcion(id: String) -> String:
+	var g: Dictionary = Balance.GLIFOS[id]
+	match id:
+		"rayo":
+			return "Hace %d de daño directo al rival." % int(g["dano"])
+		"escudo":
+			return "Durante %s s bloquea todo el daño y los aturdimientos." % _num(g["duracion"])
+		"curar":
+			return "Voltrion recupera %d%% de su vida." % int(round(float(g["porcentaje"]) * 100.0))
+		"acelerar":
+			return "Durante %s s Voltrion ataca y se mueve más rápido." % _num(g["duracion"])
+		"aturdir":
+			return "Paraliza al rival %s s y le corta el Especial." % _num(g["duracion"])
+		"contraataque":
+			return "Devuelve más fuerte el próximo golpe o Glifo enemigo."
+		"drenar":
+			return "Hace %d de daño y Voltrion se cura lo mismo." % int(g["dano"])
+		"sobrecarga":
+			return "Llena la barra de Especial de Voltrion."
+		"debilitar":
+			return "Durante %s s el rival hace %d%% menos de daño." % [_num(g["duracion"]),
+					int(round((1.0 - float(g["mult"])) * 100.0))]
+		"quebrar":
+			return "Quita al rival su Escudo y su Acelerar. Durante %s s no puede curarse ni protegerse." % _num(g["duracion"])
+		"canalizar":
+			return "Durante %s s tu energía se recarga x%s." % [_num(g["duracion"]), _num(g["mult"])]
+		"remate":
+			return "Hace %d de daño. x%s si el rival está aturdido o con poca vida." % [int(g["dano"]), _num(g["mult_si_debil"])]
 	return ""
 
 

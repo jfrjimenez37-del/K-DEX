@@ -2,7 +2,7 @@ extends Node2D
 ## Pantalla de la pelea: dibuja la arena, las barras, los Glifos y todos los
 ## efectos ("juice"). Las reglas están en combat.gd y los números en balance.gd.
 
-enum Phase { TITLE, INTRO, FIGHT, KO, END }
+enum Phase { TITLE, PREP, INTRO, FIGHT, KO, END }
 
 const F_BIG: FontFile = preload("res://assets/fonts/Bangers-Regular.ttf")
 const F_UI: FontFile = preload("res://assets/fonts/Rajdhani-Bold.ttf")
@@ -15,9 +15,10 @@ const C_STEEL_EDGE := Color("5f88ba")
 const C_GLYPH := GlyphArt.TURQUESA       # energía de los Glifos
 const C_PANEL := Color("080b1c")
 const C_INK := Color("05040c")
-const SIDE_COL := [C_VOLT, C_PANT]
 
 var combat: Combat
+var prep: PrepScreen                     # pantallas de antes de la pelea
+var side_col: Array[Color] = [C_VOLT, C_PANT]
 var phase: int = Phase.TITLE
 var phase_t := 0.0
 var ui_t := 0.0
@@ -30,6 +31,7 @@ var top_h := 216.0
 var arena_rect := Rect2()
 var card_rects: Array[Rect2] = [Rect2(), Rect2(), Rect2()]
 var again_rect := Rect2()
+var change_rect := Rect2()
 var y_cards := 0.0
 var y_energy := 0.0
 var y_psp := 0.0
@@ -92,6 +94,7 @@ func _ready() -> void:
 	for i in 26:
 		motes.append({"p": Vector2(randf(), randf()), "s": randf_range(0.02, 0.07), "r": randf_range(1.5, 4.0),
 				"ph": randf() * TAU})
+	prep = PrepScreen.new(self)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_new_fight()
@@ -127,11 +130,16 @@ func _layout() -> void:
 	var a_top := top_h + 150.0
 	var a_bot := y_pname - 64.0
 	arena_rect = Rect2(46.0, a_top, V.x - 92.0, maxf(260.0, a_bot - a_top))
-	again_rect = Rect2(V.x * 0.5 - 220.0, V.y * 0.5 + 250.0, 440.0, 116.0)
+	again_rect = Rect2(V.x * 0.5 - 220.0, V.y * 0.5 + 236.0, 440.0, 116.0)
+	change_rect = Rect2(V.x * 0.5 - 180.0, V.y * 0.5 + 376.0, 360.0, 78.0)
+	prep.layout(V, top_pad, bottom_pad)
 
 
 func _new_fight() -> void:
-	combat = Combat.new()
+	combat = Combat.new(-1, prep.setup())
+	if views[1].kind != combat.rival_id:
+		views[1].setup(combat.rival_id)
+	side_col[1] = KodexView.color_de(combat.rival_id)
 	parts.clear(); texts.clear(); bolts.clear(); rings.clear(); slashes.clear(); blooms.clear()
 	trauma = 0.0
 	hitstop = 0.0
@@ -168,6 +176,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	phase_t += delta
 	ui_t += delta
+	prep.update(delta)
 	var sim_dt := 0.0
 	match phase:
 		Phase.INTRO:
@@ -216,6 +225,12 @@ func tap(p: Vector2) -> void:
 	match phase:
 		Phase.TITLE:
 			if phase_t > 0.3:
+				Sfx.play("ready")
+				_set_phase(Phase.PREP)
+		Phase.PREP:
+			if phase_t > 0.25 and prep.tap(p) == "pelear":
+				_new_fight()
+				_sync_views(0.0, 0.0)
 				_set_phase(Phase.INTRO)
 		Phase.FIGHT:
 			for i in 3:
@@ -223,10 +238,18 @@ func tap(p: Vector2) -> void:
 					_try_card(i)
 					return
 		Phase.END:
-			if phase_t > 0.7 and again_rect.grow(14.0).has_point(p):
+			if phase_t > 0.7 and again_rect.grow(10.0).has_point(p):
 				Sfx.play("ready")
 				_new_fight()
 				_set_phase(Phase.INTRO)
+			elif phase_t > 0.7 and change_rect.grow(10.0).has_point(p):
+				Sfx.play("tick")
+				_set_phase(Phase.PREP)
+
+
+## Sonido para las pantallas de antes de la pelea (prep_screen.gd).
+func snd(sound: String, pitch := 1.0, vol := 0.0) -> void:
+	Sfx.play(sound, pitch, vol)
 
 
 func _try_card(i: int) -> void:
@@ -267,6 +290,8 @@ func _sync_views(delta: float, sim_dt: float) -> void:
 		v.counter = x.counter_t
 		v.haste = x.haste_t
 		v.stun = x.stun_t
+		v.weak = x.weak_t
+		v.broken = x.broken_t
 		v.special_full = x.special >= 100.0
 		v.charge = clampf(x.t / float(x.cfg["especial_carga"]), 0.0, 1.0) if x.state == Combat.St.SP_CHARGE else 0.0
 		var d := (o.pos - x.pos)
@@ -337,11 +362,18 @@ func _on_event(e: Dictionary) -> void:
 			_on_glyph(e)
 		"telegraph":
 			Sfx.play("warn")
+		"fizzle":
+			var wf: int = e["who"]
+			var qc := GlyphArt.color("quebrar")
+			_ftext(_body(wf) + Vector2(0, -130), "¡" + GlyphArt.nombre(String(e["id"])).to_upper() + " ROTO!", qc, 46, 1.2)
+			_ring(_body(wf), qc, 150, 40, 0.35, 7)
+			_burst(_body(wf), qc, 18, 460, 0.45, 5)
+			Sfx.play("cut", 1.2)
 		"sp_charge":
 			var w4: int = e["who"]
 			Sfx.play("charge", 1.0 if w4 == 0 else 0.85)
 			_ftext(_body(w4) + Vector2(0, -150), "¡" + String(combat.f[w4].cfg["especial_nombre"]).to_upper() + "!",
-					SIDE_COL[w4], 40, 1.3)
+					side_col[w4], 40, 1.3)
 		"sp_dash":
 			Sfx.play("dodge", 0.7, 2.0)
 		"stun":
@@ -378,7 +410,7 @@ func _on_event(e: Dictionary) -> void:
 			hitstop = 0.35
 			_shake(1.0)
 			_flash(Color.WHITE, 0.8)
-			_burst(_body(w8), SIDE_COL[1 - w8], 60, 900, 0.9, 8)
+			_burst(_body(w8), side_col[1 - w8], 60, 900, 0.9, 8)
 			_ring(_body(w8), Color.WHITE, 40, 520, 0.7, 14)
 			Sfx.play("ko")
 			_vibrate(160)
@@ -406,7 +438,7 @@ func _on_hit(e: Dictionary) -> void:
 	var num := str(int(round(dmg)))
 	match kind:
 		"basic":
-			var col: Color = SIDE_COL[src]
+			var col: Color = side_col[src]
 			_slash(pos, randf_range(-0.9, 0.9) + (0.0 if src == 0 else PI), 170.0 if not big else 250.0, col, 0.16)
 			_burst(pos, col, 10 if not big else 22, 520, 0.35, 6, away)
 			kick[dst] += away * (16.0 if not big else 34.0)
@@ -423,7 +455,7 @@ func _on_hit(e: Dictionary) -> void:
 				_stop(0.035)
 				Sfx.play("hit", randf_range(0.88, 1.12))
 		"special":
-			var col2: Color = SIDE_COL[src]
+			var col2: Color = side_col[src]
 			for k in 3:
 				_slash(pos, randf_range(0, TAU), 320.0, col2 if k < 2 else Color.WHITE, 0.25)
 			_ring(pos, col2, 30, 300, 0.4, 12)
@@ -436,8 +468,12 @@ func _on_hit(e: Dictionary) -> void:
 			_flash(col2, 0.35)
 			Sfx.play("special")
 			_vibrate(60)
-		"rayo":
-			var rc := GlyphArt.color("rayo")
+		"rayo", "drenar":
+			var rc := GlyphArt.color(kind)
+			if kind == "drenar":
+				# La vida vuelve hacia quien lo lanzó
+				for k in 2:
+					_bolt(pos, _body(src) + Vector2(randf_range(-20, 20), 0), GlyphArt.color("curar"))
 			for k in 3:
 				_bolt(cast_origin[src], pos + Vector2(randf_range(-14, 14), 0), rc if k > 0 else Color.WHITE)
 			_bolt(pos + Vector2(randf_range(-60, 60), -600), pos, Color.WHITE)
@@ -491,7 +527,7 @@ func _on_glyph(e: Dictionary) -> void:
 		origin = Vector2(V.x * 0.5, top_h - 30.0)
 	cast_origin[side] = origin
 	var target := side
-	if id in ["rayo", "aturdir", "remate"]:
+	if id in ["rayo", "aturdir", "remate", "drenar", "debilitar", "quebrar"]:
 		target = 1 - side
 	# Brillo: el símbolo florece donde se lanza y sobre quien lo recibe.
 	_bloom(origin, id, col, 60.0, 190.0, 0.45)
@@ -517,6 +553,24 @@ func _on_glyph(e: Dictionary) -> void:
 			Sfx.play("contra", 1.25, -5.0)
 		"remate":
 			Sfx.play("remate")
+		"drenar":
+			Sfx.play("rayo", 0.8)
+			Sfx.play("curar", 1.1, -4.0)
+		"sobrecarga":
+			Sfx.play("charge", 1.3)
+			_burst(_body(target), col, 30, 620, 0.5, 6, Vector2.UP)
+			_ring(_body(target), Color.WHITE, 20, 180, 0.3, 6)
+		"debilitar":
+			Sfx.play("aturdir", 0.75)
+			_ftext(_body(target) + Vector2(0, -130), "¡DEBILITADO!", col, 44)
+		"quebrar":
+			Sfx.play("cut", 0.9)
+			_ftext(_body(target) + Vector2(0, -130), "¡QUEBRADO!", col, 44)
+			_burst(_body(target), col, 26, 620, 0.5, 6)
+			_shake(0.3)
+		"canalizar":
+			Sfx.play("acelerar", 1.3)
+			energy_pop = 1.6
 	_ftext(origin + Vector2(0, -70 if side == 0 else 60), GlyphArt.nombre(id).to_upper(), col, 44, 0.9)
 
 
@@ -820,8 +874,14 @@ func _draw_hud(ci: Node2D) -> void:
 	ci.draw_arc(core, 30.0 + 3.0 * energy_pop, 0, TAU, 32, C_STEEL_EDGE, 3.0, true)
 	ci.draw_circle(core, 22.0, Color("0a111f"))
 	ci.draw_arc(core, 22.0, 0, TAU, 32, Color(C_ENERGY, 0.9), 2.0, true)
-	_text(ci, F_BIG, "%d" % int(floor(e + 0.001)), core + Vector2(0, 13.0), 36, Color("c2f0ff"), 1, 6, C_INK)
-	_text(ci, F_UI, "ENERGÍA", Vector2(ex + 6.0, y_energy - 3.0), 16, Color(C_ENERGY, 0.9))
+	_text(ci, F_UI, "%d" % int(floor(e + 0.001)), core + Vector2(0, 14.0), 40, Color("c2f0ff"), 1, 6, C_INK)
+	if combat.channel_t > 0.0:
+		var chp := 0.5 + 0.5 * sin(ui_t * 12.0)
+		_rrect(ci, house.grow(5.0 + 2.0 * chp), Color(0, 0, 0, 0), 18.0, Color(GlyphArt.color("canalizar"), 0.55 + 0.4 * chp), 3.0)
+		_text(ci, F_UI, "ENERGÍA x%s  ·  %.1f" % [GlyphArt._num(combat.channel_mult), combat.channel_t], Vector2(ex + 6.0, y_energy - 3.0), 18,
+				Color("c2f0ff"))
+	else:
+		_text(ci, F_UI, "ENERGÍA", Vector2(ex + 6.0, y_energy - 3.0), 16, Color(C_ENERGY, 0.9))
 	# Siguiente Glifo
 	var nx := combat.next_card()
 	if nx != "":
@@ -837,7 +897,7 @@ func _draw_hud(ci: Node2D) -> void:
 
 func _fighter_bars(ci: CanvasItem, i: int, p: Vector2, bw: float, is_player: bool) -> void:
 	var x: Combat.Fighter = combat.f[i]
-	var col: Color = SIDE_COL[i]
+	var col: Color = side_col[i]
 	var sh := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 7.0 * hp_shake[i]
 	_text(ci, F_BIG, String(x.cfg["nombre"]).to_upper(), p + Vector2(4.0, 40.0), 44, col, 0, 8, C_INK)
 	_text(ci, F_UI, "TU KÓDEX" if is_player else "KÓDEX RIVAL", p + Vector2(8.0 + F_BIG.get_string_size(String(x.cfg["nombre"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x + 10.0, 38.0),
@@ -863,11 +923,14 @@ func _fighter_bars(ci: CanvasItem, i: int, p: Vector2, bw: float, is_player: boo
 	_text(ci, F_UI, label, Vector2(r2.end.x + 12.0, r2.position.y + 16.0), 20, scol if full else Color("93a3c8"))
 	# Estados activos (a la derecha del nombre)
 	var cx := p.x + bw - (22.0 if is_player else 124.0)
-	var chips := [["escudo", x.shield_t], ["contraataque", x.counter_t], ["acelerar", x.haste_t], ["aturdir", x.stun_t]]
+	var chips := [["escudo", x.shield_t], ["contraataque", x.counter_t], ["aturdir", x.stun_t], ["quebrar", x.broken_t],
+			["debilitar", x.weak_t], ["acelerar", x.haste_t]]
+	var shown := 0
 	for ch in chips:
 		var tleft: float = ch[1]
-		if tleft <= 0.0:
+		if tleft <= 0.0 or shown >= 3:
 			continue
+		shown += 1
 		var cc := GlyphArt.color(ch[0])
 		var c := Vector2(cx, p.y + 24.0)
 		ci.draw_circle(c, 23.0, Color(C_INK, 0.9))
@@ -881,10 +944,25 @@ func _card_hint(id: String) -> Array:
 	var foe: Combat.Fighter = combat.f[1]
 	var charging := foe.state == Combat.St.SP_CHARGE
 	var threat := charging or combat.rival_pending in ["rayo", "remate", "aturdir"]
+	if combat.blocked_card(id):
+		return ["ESTÁS QUEBRADO", Color("ff7b7b")]
 	match id:
 		"escudo", "contraataque":
 			if threat and me.shield_t <= 0.0 and me.counter_t <= 0.0:
 				return ["¡AHORA!", Color.WHITE]
+		"debilitar":
+			if (charging or combat.rival_pending in ["rayo", "remate"]) and me.shield_t <= 0.0 and me.counter_t <= 0.0 \
+					and foe.weak_t <= 0.0:
+				return ["¡AHORA!", Color.WHITE]
+		"quebrar":
+			if foe.broken_t <= 0.0 and (foe.shield_t > 0.0 or foe.haste_t > 0.0 or combat.rival_pending in ["escudo", "curar"]):
+				return ["¡AHORA!", Color.WHITE]
+		"sobrecarga":
+			if me.special >= 100.0 or me.state in [Combat.St.SP_CHARGE, Combat.St.SP_DASH]:
+				return ["ESPECIAL YA LLENO", Color("ff7b7b")]
+		"drenar":
+			if foe.shield_t > 0.0:
+				return ["RIVAL CON ESCUDO", Color("ff7b7b")]
 		"aturdir":
 			if charging:
 				return ["¡CÓRTALO!", Color.WHITE]
@@ -906,7 +984,7 @@ func _draw_card(ci: CanvasItem, i: int) -> void:
 	var id := combat.hand[i]
 	var col := GlyphArt.color(id)
 	var cost := combat.cost(id)
-	var ok := combat.energy >= float(cost)
+	var ok := combat.energy >= float(cost) and not combat.blocked_card(id)
 	var a := _ease_out(card_anim[i])
 	var r := card_rects[i]
 	r.position.y += (1.0 - a) * 120.0
@@ -922,7 +1000,7 @@ func _draw_card(ci: CanvasItem, i: int) -> void:
 	var c := r.position + Vector2(r.size.x * 0.5, 92.0)
 	ci.draw_circle(c, 62.0, Color(col, 0.13 * mod))
 	GlyphArt.draw_icon(ci, id, c, 56.0, col if ok else col.darkened(0.62), 5.0, true, ui_t * 0.4 if ok else 0.0)
-	_text(ci, F_BIG, GlyphArt.nombre(id).to_upper(), r.position + Vector2(r.size.x * 0.5, 190.0), 30 if id != "contraataque" else 25,
+	_text(ci, F_BIG, GlyphArt.nombre(id).to_upper(), r.position + Vector2(r.size.x * 0.5, 190.0), 30 if GlyphArt.nombre(id).length() < 10 else (27 if GlyphArt.nombre(id).length() < 11 else 25),
 			Color(1, 1, 1, 0.5 + 0.5 * mod), 1, 6, C_INK)
 	_text(ci, F_UI, GlyphArt.efecto(id), r.position + Vector2(r.size.x * 0.5, 218.0), 20, Color(col.lerp(Color.WHITE, 0.4), 0.5 + 0.5 * mod), 1)
 	# Cuánto falta para poder pagarlo
@@ -934,7 +1012,7 @@ func _draw_card(ci: CanvasItem, i: int) -> void:
 	var bcol := C_ENERGY if ok else Color("5b5a80")
 	ci.draw_colored_polygon(PackedVector2Array([bc + Vector2(0, -30), bc + Vector2(30, 0), bc + Vector2(0, 30), bc + Vector2(-30, 0)]), C_INK)
 	ci.draw_colored_polygon(PackedVector2Array([bc + Vector2(0, -24), bc + Vector2(24, 0), bc + Vector2(0, 24), bc + Vector2(-24, 0)]), bcol)
-	_text(ci, F_BIG, str(cost), bc + Vector2(0, 12.0), 34, C_INK, 1)
+	_text(ci, F_UI, str(cost), bc + Vector2(0, 13.0), 38, C_INK, 1)
 	# Pista
 	if not hint.is_empty():
 		var hcol: Color = hint[1]
@@ -963,20 +1041,23 @@ func _draw_over(ci: Node2D) -> void:
 			GlyphArt.rune_band(ci, rc, 304.0, 264.0, 30, Color(C_GLYPH, 0.75), 4.0, ui_t * 0.08, 3)
 			_text(ci, F_BIG, "KÓDEX", Vector2(cx, cy - 300), 190, C_VOLT, 1, 20, C_INK)
 			_text(ci, F_UI, "PROTOTIPO DE COMBATE", Vector2(cx, cy - 250), 30, Color("c8d6f0"), 1)
-			_text(ci, F_BIG, "VOLTRION", Vector2(cx - 60, cy - 130), 64, C_VOLT, 2, 10, C_INK)
-			_text(ci, F_BIG, "VS", Vector2(cx, cy - 136), 44, Color.WHITE, 1, 8, C_INK)
-			_text(ci, F_BIG, "PANTORMA", Vector2(cx + 60, cy - 130), 64, C_PANT, 0, 10, C_INK)
+			_text(ci, F_BIG, "VOLTRION", Vector2(cx, cy - 130), 64, C_VOLT, 1, 10, C_INK)
+			_text(ci, F_UI, "TU KÓDEX", Vector2(cx, cy - 98), 22, Color("93a3c8"), 1)
 			var lines := [
 				"Los Kódex pelean solos.",
 				"Tú eres el Cruzante: toca un Glifo para lanzarlo.",
 				"Cada Glifo gasta energía. La energía se recarga sola.",
 				"Mira los avisos del rival y reacciona a tiempo.",
+				"Antes de pelear eliges rival, dificultad y tu mazo.",
 			]
 			for i in lines.size():
 				_text(ci, F_UI, lines[i], Vector2(cx, cy + 96 + i * 42), 27, Color("e2ecff"), 1, 5, C_INK)
 			var pul := 0.6 + 0.4 * sin(ui_t * 5.0)
-			_text(ci, F_BIG, "TOCA PARA PELEAR", Vector2(cx, cy + 340), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
-			_text(ci, F_UI, "v0.4 · Glifos y guantelete con el estilo del anime", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7388ad"), 1)
+			_text(ci, F_BIG, "TOCA PARA EMPEZAR", Vector2(cx, cy + 370), 70, Color(1, 1, 1, pul), 1, 10, C_INK)
+			_text(ci, F_UI, "v0.5 · Arma tu mazo, elige rival y dificultad", Vector2(cx, V.y - bottom_pad - 12.0), 20, Color("7388ad"), 1)
+		Phase.PREP:
+			ci.draw_rect(Rect2(-60, -60, V.x + 120, V.y + 120), Color(C_INK, 0.975))
+			prep.draw(ci)
 		Phase.INTRO:
 			var k2 := phase_t / 1.25
 			var a2 := 1.0 - maxf(0.0, (k2 - 0.75) / 0.25)
@@ -995,15 +1076,17 @@ func _draw_over(ci: Node2D) -> void:
 			var tcol := C_VOLT if result_won else Color("ff4d5e")
 			var sc4 := 1.0 + 1.0 * (1.0 - _ease_out(clampf(phase_t / 0.4, 0.0, 1.0)))
 			_text(ci, F_BIG, title, Vector2(cx, cy - 250), int(150 * sc4), Color(tcol, a3), 1, 18, Color(C_INK, a3))
-			var sub := "Voltrion venció a Pantorma" if result_won else "Pantorma venció a Voltrion"
-			_text(ci, F_UI, sub, Vector2(cx, cy - 190), 32, Color(1, 1, 1, a3), 1)
-			var box := Rect2(cx - 290, cy - 150, 580, 340)
+			var n0 := String(combat.f[0].cfg["nombre"])
+			var n1 := String(combat.f[1].cfg["nombre"])
+			var sub := "%s venció a %s" % ([n0, n1] if result_won else [n1, n0])
+			_text(ci, F_UI, sub + "  ·  " + String(combat.dif["nombre"]), Vector2(cx, cy - 190), 32, Color(1, 1, 1, a3), 1)
+			var box := Rect2(cx - 290, cy - 158, 580, 340)
 			_rrect(ci, box, Color(0.09, 0.07, 0.18, 0.95 * a3), 18.0, Color(tcol, 0.8 * a3), 3.0)
 			var tsec := int(combat.time)
 			var rows := [
 				["Tiempo", "%d:%02d" % [tsec / 60, tsec % 60]],
-				["Vida de Voltrion", "%d" % int(ceil(combat.f[0].hp))],
-				["Vida de Pantorma", "%d" % int(ceil(combat.f[1].hp))],
+				["Vida de " + n0, "%d" % int(ceil(combat.f[0].hp))],
+				["Vida de " + n1, "%d" % int(ceil(combat.f[1].hp))],
 				["Glifos lanzados", "%d" % int(combat.stats["glifos"])],
 				["Daño con Glifos", "%d" % int(combat.stats["dano_glifos"])],
 				["Daño evitado", "%d" % int(combat.stats["bloqueado"])],
@@ -1017,3 +1100,7 @@ func _draw_over(ci: Node2D) -> void:
 			_rrect(ci, br.grow(8.0), Color(C_VOLT, 0.25 * a3 * pul2), 30.0)
 			_rrect(ci, br, Color(C_VOLT, a3), 24.0, Color(1, 1, 1, a3), 4.0)
 			_text(ci, F_BIG, "OTRA VEZ", br.position + Vector2(br.size.x * 0.5, br.size.y * 0.5 + 26.0), 72, Color(C_INK, a3), 1)
+			var cr := change_rect
+			_rrect(ci, cr, Color(0.06, 0.09, 0.19, a3), 18.0, Color(C_GLYPH, 0.9 * a3), 3.0)
+			_text(ci, F_BIG, "CAMBIAR", cr.position + Vector2(cr.size.x * 0.5, 44.0), 40, Color(C_GLYPH, a3), 1)
+			_text(ci, F_UI, "rival, dificultad o mazo", cr.position + Vector2(cr.size.x * 0.5, 68.0), 18, Color(0.58, 0.64, 0.78, a3), 1)

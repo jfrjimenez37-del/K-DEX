@@ -9,6 +9,9 @@ const ARENA := Vector2(600.0, 520.0)   # tamaño lógico de la arena
 const ALCANCE := 215.0                 # distancia a la que un golpe llega
 const LADO := 185.0                    # el atacante se planta a un lado del rival, no encima
 
+## Glifos de protección: un Kódex "quebrado" no los puede usar.
+const PROTECCION := ["escudo", "curar", "contraataque"]
+
 enum St { CIRCLE, APPROACH, WINDUP, RECOVER, RETREAT, DODGE, STUN, SP_CHARGE, SP_DASH, KO }
 
 
@@ -152,7 +155,14 @@ func cost(id: String) -> int:
 
 
 func can_play(i: int) -> bool:
-	return not over and i >= 0 and i < hand.size() and energy >= float(cost(hand[i]))
+	if over or i < 0 or i >= hand.size() or energy < float(cost(hand[i])):
+		return false
+	return not blocked_card(hand[i])
+
+
+## true si ese Glifo no se puede lanzar ahora porque Voltrion está "quebrado".
+func blocked_card(id: String) -> bool:
+	return f[0].broken_t > 0.0 and id in PROTECCION
 
 
 func furia_mult() -> float:
@@ -255,7 +265,7 @@ func _apply_glyph(side: int, id: String, g: Dictionary) -> void:
 	var own := f[side]
 	var foe := f[1 - side]
 	# Un Kódex "quebrado" no puede protegerse ni curarse: el Glifo se pierde.
-	if own.broken_t > 0.0 and id in ["escudo", "curar", "contraataque"]:
+	if own.broken_t > 0.0 and id in PROTECCION:
 		events.append({"type": "fizzle", "who": side, "id": id})
 		return
 	match id:

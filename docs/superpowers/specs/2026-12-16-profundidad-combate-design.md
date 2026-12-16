@@ -1,6 +1,6 @@
 # KÓDEX v0.5 — Más profundidad en el combate
 
-Estado: **propuesta, pendiente de aprobación de Javier.**
+Estado: **aprobado por Javier el 16-12-2026 y construido.** Al final hay una sección con lo que cambió al medir el balance.
 
 ## Para qué
 
@@ -148,3 +148,16 @@ Detalles a cargo de quien construye:
 - Sin lanzar Glifos se sigue perdiendo siempre.
 - Capturas de las pantallas nuevas y de una pelea contra el rival nuevo.
 - APK firmado, versión 0.5.0.
+
+## Lo que cambió al construirlo y medir el balance
+
+La propuesta de arriba es la que se aprobó. Al simular peleas hubo que cambiar cuatro cosas; todas son números o reglas de `balance.gd` y se pueden deshacer ahí.
+
+1. **Escudo y Contraataque también son de una sola copia**, como el Remate. Con 2 Escudos y 2 Contraataques un mismo mazo ganaba el 100 % de las peleas en Difícil contra los dos rivales.
+2. **El Cruzante del rival 2 usa Quebrar contra ti**, además de Escudo y Curar. Mientras dura (4,5 s) no puedes lanzar Escudo, Curar ni Contraataque; las cartas se apagan y dicen "ESTÁS QUEBRADO". Sin esto, el mismo mazo defensivo servía igual contra los dos rivales, que era justo lo que esta versión quería evitar.
+3. **Números del rival 2:** vida 1400 (no 1500), golpe 30–41 (no 45–60), Especial 150 (no 180), Curar 10 %. Con los números propuestos hacía más daño por segundo que Pantorma y el mazo inicial perdía la mitad de las peleas en Fácil.
+4. **Glifos nuevos:** Drenar cuesta 3 (no 4) y Canalizar recarga x1,75 (no x2).
+
+También cambió la herramienta de medir: el bot que "juega bien" ahora tarda entre 0,3 y 0,7 s en reaccionar a un aviso, como una persona. Antes reaccionaba al instante y los avisos más cortos no le afectaban.
+
+Queda pendiente: casi todos los mazos que funcionan en Normal y Difícil llevan Escudo y Contraataque. Son las dos cartas más fuertes del juego y eso reduce las decisiones reales del mazo a las otras cinco cartas.

@@ -39,7 +39,7 @@ const MAZO_INICIAL := [
 const MAZO_REGLAS := {
 	"tamano": 8,                   # cuántas cartas lleva el mazo
 	"copias_max": 2,               # cuántas veces se puede repetir un Glifo
-	"unicos": ["remate"],          # Glifos que solo se pueden llevar una vez
+	"unicos": ["remate", "escudo", "contraataque"],   # Glifos que solo se pueden llevar una vez (los más fuertes)
 }
 
 ## En qué orden salen los Glifos en la pantalla de armar el mazo.
@@ -81,7 +81,7 @@ const GLIFOS := {
 		"tambaleo": 0.8,           # y deja al atacante aturdido este tiempo
 	},
 	"drenar": {
-		"nombre": "Drenar", "costo": 4,
+		"nombre": "Drenar", "costo": 3,
 		"dano": 30,
 		"cura_mult": 1.0,          # Voltrion se cura el daño hecho multiplicado por esto
 	},
@@ -101,7 +101,7 @@ const GLIFOS := {
 	"canalizar": {
 		"nombre": "Canalizar", "costo": 1,
 		"duracion": 6.0,
-		"mult": 2.0,               # 2.0 = la energía se recarga al doble
+		"mult": 1.75,              # 1.75 = la energía se recarga un 75% más rápido
 	},
 	"remate": {
 		"nombre": "Remate", "costo": 7,
@@ -175,17 +175,18 @@ const CRUZANTE_PANTORMA := {
 
 ## ------------------------------------------- RIVAL 2 (Kódex provisional) ---
 ## Pelea al revés que Pantorma: lento, resistente, pega poco pero fuerte.
+## Contra Pantorma sirve defenderse; contra este, su Cruzante te rompe la defensa.
 ## El nombre y el dibujo son provisionales hasta tener el Kódex del anime.
 const RIVAL2 := {
 	"nombre": "Rival 2",
-	"vida": 1500,
-	"dano_min": 45, "dano_max": 60,
+	"vida": 1400,
+	"dano_min": 30, "dano_max": 41,
 	"ataque_cada_min": 1.8, "ataque_cada_max": 2.4,
 	"critico_prob": 0.10, "critico_mult": 1.5,
 	"esquiva_prob": 0.0,                     # no esquiva nunca
 	"velocidad": 250.0,
 	"especial_nombre": "Golpe Sísmico",
-	"especial_dano": 180,
+	"especial_dano": 150,
 	"especial_carga": 1.4,                   # carga lenta: fácil de cortar con Aturdir
 	"especial_por_seg": 2.0,
 	"especial_por_golpe": 14.0,
@@ -193,7 +194,7 @@ const RIVAL2 := {
 	"especial_tras_corte": 30.0,
 }
 
-## Su Cruzante lo protege: Escudo y Curar seguido.
+## Su Cruzante lo protege (Escudo, Curar) y rompe tu defensa (Quebrar).
 const CRUZANTE_RIVAL2 := {
 	"primera_espera": 5.0,
 	"espera_min": 6.5,
@@ -201,11 +202,12 @@ const CRUZANTE_RIVAL2 := {
 	"aviso": 1.0,
 	"aviso_remate": 1.5,
 	"curar_solo_bajo": 0.85,
-	"mazo": ["escudo", "curar", "rayo", "escudo", "curar", "remate"],
+	"mazo": ["escudo", "quebrar", "curar", "rayo", "quebrar", "remate"],
 	"glifos": {
 		"rayo": {"dano": 70},
 		"escudo": {"duracion": 3.5},
-		"curar": {"porcentaje": 0.12},
+		"curar": {"porcentaje": 0.10},
+		"quebrar": {"duracion": 4.5},          # este tiempo no puedes usar Escudo, Curar ni Contraataque
 		"remate": {"dano": 150, "mult_si_debil": 1.0, "vida_debil": 0.30},
 	},
 }
@@ -220,7 +222,7 @@ const RIVALES := {
 		"cruzante": CRUZANTE_PANTORMA,
 	},
 	"rival2": {
-		"estilo": "Lento y resistente",
+		"estilo": "Resistente. Rompe tu defensa",
 		"kodex": RIVAL2,
 		"cruzante": CRUZANTE_RIVAL2,
 	},
@@ -236,7 +238,7 @@ const RIVALES_ORDEN := ["pantorma", "rival2"]
 ## "Fácil" deja todo en 1.0: es la pelea original.
 const DIFICULTAD := {
 	"facil": {"nombre": "Fácil", "dano": 1.0, "espera": 1.0, "aviso": 1.0},
-	"normal": {"nombre": "Normal", "dano": 1.15, "espera": 0.85, "aviso": 0.85},
-	"dificil": {"nombre": "Difícil", "dano": 1.3, "espera": 0.7, "aviso": 0.7},
+	"normal": {"nombre": "Normal", "dano": 1.4, "espera": 0.8, "aviso": 0.8},
+	"dificil": {"nombre": "Difícil", "dano": 1.7, "espera": 0.65, "aviso": 0.65},
 }
 const DIFICULTAD_ORDEN := ["facil", "normal", "dificil"]

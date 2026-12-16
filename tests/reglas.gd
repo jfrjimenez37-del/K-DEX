@@ -95,6 +95,18 @@ func _glifos_nuevos() -> void:
 	c._apply_glyph(1, "escudo", rg["escudo"])
 	ok(c.f[1].shield_t > 0.0, "Al pasar el efecto, el Escudo vuelve a funcionar")
 
+	# Si el rival te quiebra a ti: pierdes tu Escudo y no puedes lanzar protección.
+	c = Combat.new(7, {"rival": "rival2", "mazo": ["escudo", "curar", "contraataque", "rayo", "drenar", "debilitar", "aturdir", "remate"]})
+	c.f[0].shield_t = 3.0
+	c.energy = 10.0
+	c._apply_glyph(1, "quebrar", c.rcfg["glifos"]["quebrar"])
+	near(c.f[0].shield_t, 0.0, "El Quebrar rival te quita el Escudo")
+	near(c.f[0].broken_t, float(c.rcfg["glifos"]["quebrar"]["duracion"]), "El Quebrar rival dura lo que dice balance")
+	for i in c.hand.size():
+		ok(c.can_play(i) == (not c.hand[i] in Combat.PROTECCION), "Quebrado: %s %s" % [c.hand[i], "no se puede lanzar" if c.hand[i] in Combat.PROTECCION else "sí se puede lanzar"])
+	c.f[0].broken_t = 0.0
+	ok(c.can_play(0) and c.can_play(1) and c.can_play(2), "Al pasar el efecto se puede lanzar todo")
+
 	# Canalizar: la energía se recarga más rápido y no se acumula.
 	c = Combat.new(7)
 	c._apply_glyph(0, "canalizar", g["canalizar"])
@@ -179,6 +191,8 @@ func _ajustes() -> void:
 	ok(Ajustes.copias_max("remate") == 1 and Ajustes.copias_max("rayo") == int(Balance.MAZO_REGLAS["copias_max"]), "Copias máximas")
 	ok(Ajustes.puede_anadir(["rayo"], "rayo") and not Ajustes.puede_anadir(["rayo", "rayo"], "rayo"), "Se puede añadir hasta el máximo de copias")
 	ok(not Ajustes.puede_anadir(["remate"], "remate"), "No se puede añadir un segundo Remate")
+	for u in Balance.MAZO_REGLAS["unicos"]:
+		ok(Ajustes.copias_max(u) == 1 and not Ajustes.puede_anadir([u], u), "Solo una copia de " + u)
 	ok(not Ajustes.puede_anadir(ini, "drenar"), "No se puede añadir a un mazo lleno")
 	ok(not Ajustes.puede_anadir([], "inventado"), "No se puede añadir un Glifo que no existe")
 

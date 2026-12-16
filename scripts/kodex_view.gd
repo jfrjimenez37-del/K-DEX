@@ -10,6 +10,15 @@ extends Node2D
 
 const HEIGHT := 300.0     # alto en pantalla de la imagen real, en píxeles lógicos
 
+## Color de cada Kódex (barras, golpes, borde luminoso). El dorado es de Voltrion.
+const COLORES := {
+	"voltrion": Color("ffc93c"),
+	"pantorma": Color("8a8fff"),
+	"rival2": Color("ff6b4a"),
+}
+## Kódex más grandes o más pequeños que lo normal.
+const ESCALAS := {"rival2": 1.12}
+
 var kind := "voltrion"
 var tex: Texture2D
 var sil_tex: Texture2D    # silueta blanca de la imagen (destello de golpe y estelas)
@@ -30,6 +39,9 @@ var dir := Vector2.UP     # hacia el rival
 var vel := Vector2.ZERO
 var anim := 0.0
 var ko_t := -1.0
+var weak := 0.0           # debilitado
+var broken := 0.0         # quebrado
+var size_mult := 1.0
 
 var _polys: Array = []
 var _sil := false      # true = dibujar solo la silueta (estelas)
@@ -37,12 +49,19 @@ var _sil := false      # true = dibujar solo la silueta (estelas)
 
 func setup(k: String) -> void:
 	kind = k
-	main_col = Color("ffc93c") if k == "voltrion" else Color("8a8fff")
+	main_col = color_de(k)
+	size_mult = float(ESCALAS.get(k, 1.0))
+	tex = null
+	sil_tex = null
 	var p := "res://assets/kodex/%s.png" % k
 	if ResourceLoader.exists(p):
 		tex = load(p)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_make_silhouette()
+
+
+static func color_de(k: String) -> Color:
+	return COLORES.get(k, Color("9aa7c7"))
 
 
 func _make_silhouette() -> void:
@@ -101,7 +120,7 @@ func _draw() -> void:
 		var back := -vel.normalized()
 		_sil = true
 		for i in 3:
-			draw_set_transform(back * (22.0 * (i + 1)), 0.0, Vector2.ONE)
+			draw_set_transform(back * (22.0 * (i + 1)), 0.0, Vector2.ONE * size_mult)
 			_body(Color(GlyphArt.color("acelerar"), 0.20 - i * 0.05))
 		_sil = false
 		_polys.clear()
@@ -133,9 +152,11 @@ func _draw() -> void:
 	if ko:
 		rot = lerpf(0.0, PI * 0.5 * (1.0 if kind == "voltrion" else -1.0), ko_k)
 		off = Vector2(0, -20.0 * sin(ko_k * PI))
-	draw_set_transform(off, rot, Vector2(sx, sy))
+	draw_set_transform(off, rot, Vector2(sx, sy) * size_mult)
 	var alpha := 1.0 - 0.45 * ko_k
-	_body(Color(1, 1, 1, alpha))
+	# Debilitado: se ve apagado
+	var wk := minf(1.0, weak / 0.4) if not ko else 0.0
+	_body(Color(1.0 - 0.38 * wk, 1.0 - 0.28 * wk, 1.0 - 0.18 * wk, alpha))
 	if flash > 0.0:
 		if tex != null and sil_tex != null:
 			draw_texture_rect(sil_tex, _tex_rect(), false, Color(1, 1, 1, flash * 0.85))
@@ -162,6 +183,27 @@ func _draw() -> void:
 		for i in 2:
 			var a0 := anim * 4.0 + PI * i
 			draw_arc(Vector2.ZERO, 132.0, a0, a0 + 1.6, 14, Color(cc, 0.9), 5.0, true)
+	if weak > 0.0 and not ko:
+		# Flechas que caen a los lados
+		var wc := GlyphArt.color("debilitar")
+		for i in 4:
+			var kx := -1.0 if i % 2 == 0 else 1.0
+			var fall := fposmod(anim * 0.9 + i * 0.27, 1.0)
+			var wp := Vector2(kx * (96.0 + 14.0 * (i / 2)), -70.0 + 130.0 * fall)
+			var wa := sin(fall * PI) * minf(1.0, weak / 0.4)
+			draw_polyline(PackedVector2Array([wp + Vector2(-11, -9), wp + Vector2(0, 5), wp + Vector2(11, -9)]),
+					Color(wc, 0.9 * wa), 4.0, true)
+	if broken > 0.0 and not ko:
+		# Trozos de una barrera rota que giran alrededor
+		var bc := GlyphArt.color("quebrar")
+		var bk := minf(1.0, broken / 0.4)
+		for i in 6:
+			var a1 := TAU * i / 6.0 + anim * 0.5
+			var rad := 132.0 + 10.0 * sin(anim * 3.0 + i * 1.7)
+			var p1 := Vector2.from_angle(a1 + 0.14) * rad
+			var p2 := Vector2.from_angle(a1 + 0.62) * (rad + 6.0 * sin(i * 2.1))
+			draw_line(p1, p2, Color(bc, 0.85 * bk), 5.0, true)
+			draw_line(p1, p1 * 0.86, Color(bc, 0.45 * bk), 3.0, true)
 	if stun > 0.0 and not ko:
 		var uc := GlyphArt.color("aturdir")
 		for i in 3:
@@ -232,10 +274,13 @@ func _body(tint: Color) -> void:
 				draw_texture_rect(sil_tex, Rect2(r.position + o, r.size), false, rim)
 		draw_texture_rect(tex, r, false, tint)
 		return
-	if kind == "voltrion":
-		_voltrion(tint)
-	else:
-		_pantorma(tint)
+	match kind:
+		"voltrion":
+			_voltrion(tint)
+		"pantorma":
+			_pantorma(tint)
+		_:
+			_rival2(tint)
 
 
 # --- VOLTRION provisional: felino-caballero negro, venas doradas, melena de cuchillas
@@ -339,3 +384,42 @@ func _pantorma(tint: Color) -> void:
 			draw_colored_polygon(_pv([-34, -104, -10, -94, -12, -86, -30, -92], m), Color(m2, tint.a))
 			draw_colored_polygon(_pv([-10, -62, -6, -48, -2, -62], m), Color(1, 1, 1, tint.a))
 		draw_colored_polygon(_pv([-6, -76, 6, -76, 0, -68]), Color(mag, tint.a))
+
+
+# --- RIVAL 2 provisional: coloso de roca con grietas de lava, lento y pesado
+
+func _rival2(tint: Color) -> void:
+	var rock := Color("2a2326")
+	var plate := Color("3d3236")
+	var edge := Color("6b5257")
+	var lava := Color("ff6b4a")
+	var glow := 0.75 + 0.25 * sin(anim * 3.0)
+	var l2 := lava.lerp(Color("ffd9a8"), glow - 0.5)
+
+	# Piernas cortas y anchas
+	_both([-62, -70, -14, -70, -10, 0, -70, 0], rock, tint, edge)
+	_both([-74, -14, -8, -14, -6, 0, -78, 0], plate, tint, edge)
+	# Brazos enormes y puños
+	_both([-118, -150, -70, -160, -64, -60, -112, -44], rock, tint, edge)
+	_both([-126, -64, -62, -70, -58, -20, -130, -14], plate, tint, edge)
+	# Torso
+	_p([-80, -176, 80, -176, 66, -62, -66, -62], rock, tint, edge)
+	_p([-50, -160, 50, -160, 36, -92, 0, -78, -36, -92], plate, tint, edge)
+	# Hombros de roca
+	_both([-70, -186, -128, -170, -122, -132, -68, -142], plate, tint, edge)
+	_both([-128, -170, -112, -200, -92, -178], rock, tint, lava)
+	# Cabeza pequeña, hundida entre los hombros, con cuernos
+	_both([-30, -206, -40, -232, -16, -208], plate, tint, edge)
+	_p([-30, -206, 30, -206, 36, -180, 20, -160, -20, -160, -36, -180], rock, tint, edge)
+
+	# Grietas de lava y ojos
+	_line([0, -156, -10, -134, 8, -116, -4, -96, 0, -80], l2, tint, 4.0)
+	_line([-10, -134, -34, -140], l2, tint, 3.0)
+	_line([-10, -134, -34, -140], l2, tint, 3.0, true)
+	_line([-96, -140, -88, -110, -98, -84], l2, tint, 3.0)
+	_line([-96, -140, -88, -110, -98, -84], l2, tint, 3.0, true)
+	_line([-40, -58, -46, -36, -38, -18], l2, tint, 3.0)
+	_line([-40, -58, -46, -36, -38, -18], l2, tint, 3.0, true)
+	if not _sil:
+		for m in [false, true]:
+			draw_colored_polygon(_pv([-24, -191, -8, -185, -10, -178, -22, -182], m), Color(l2, tint.a))
