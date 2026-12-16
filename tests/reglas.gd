@@ -24,6 +24,7 @@ func _init() -> void:
 	_glifos_nuevos()
 	_rivales_y_dificultad()
 	_mazo_en_la_pelea()
+	_ajustes()
 	print("%d pruebas, %d fallas" % [n, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -165,3 +166,41 @@ func _mazo_en_la_pelea() -> void:
 	# Mazo imposible (vacío o con Glifos que no existen): se usa el inicial.
 	var c2 := Combat.new(3, {"mazo": ["inventado"]})
 	ok(c2.hand.size() == Balance.MANO and c2.queue.size() == Balance.MAZO_INICIAL.size() - Balance.MANO, "Mazo inválido usa el inicial")
+
+
+func _ajustes() -> void:
+	var ini: Array = Balance.MAZO_INICIAL
+	ok(Ajustes.mazo_valido(ini), "El mazo inicial es válido")
+	ok(not Ajustes.mazo_valido(["rayo", "rayo", "rayo", "escudo", "curar", "acelerar", "aturdir", "remate"]), "Tres copias no vale")
+	ok(not Ajustes.mazo_valido(["remate", "remate", "rayo", "escudo", "curar", "acelerar", "aturdir", "drenar"]), "Dos Remates no vale")
+	ok(not Ajustes.mazo_valido(ini.slice(0, 7)), "Siete cartas no vale")
+	ok(not Ajustes.mazo_valido(["rayo", "rayo", "escudo", "curar", "acelerar", "aturdir", "remate", "inventado"]), "Un Glifo que no existe no vale")
+	ok(not Ajustes.mazo_valido(null) and not Ajustes.mazo_valido("rayo") and not Ajustes.mazo_valido([1, 2, 3, 4, 5, 6, 7, 8]), "Cosas que no son un mazo no valen")
+	ok(Ajustes.copias_max("remate") == 1 and Ajustes.copias_max("rayo") == int(Balance.MAZO_REGLAS["copias_max"]), "Copias máximas")
+	ok(Ajustes.puede_anadir(["rayo"], "rayo") and not Ajustes.puede_anadir(["rayo", "rayo"], "rayo"), "Se puede añadir hasta el máximo de copias")
+	ok(not Ajustes.puede_anadir(["remate"], "remate"), "No se puede añadir un segundo Remate")
+	ok(not Ajustes.puede_anadir(ini, "drenar"), "No se puede añadir a un mazo lleno")
+	ok(not Ajustes.puede_anadir([], "inventado"), "No se puede añadir un Glifo que no existe")
+
+	var def := Ajustes.por_defecto()
+	ok(def["mazo"] == ini and def["rival"] == Balance.RIVALES_ORDEN[0] and def["dificultad"] == Balance.DIFICULTAD_ORDEN[0], "Valores por defecto")
+	for bad in [null, "x", 3, [], {}, {"mazo": ["rayo", "inventado"]}, {"mazo": 5, "rival": 7, "dificultad": []},
+			{"rival": "nadie", "dificultad": "imposible"}]:
+		ok(Ajustes.limpiar(bad) == def, "Ajustes dañados vuelven a los de por defecto: %s" % str(bad))
+	var mine := {"mazo": ["drenar", "drenar", "quebrar", "canalizar", "sobrecarga", "debilitar", "aturdir", "remate"],
+			"rival": "rival2", "dificultad": "dificil"}
+	ok(Ajustes.limpiar(mine) == mine, "Ajustes buenos se respetan")
+	# Lo bueno se respeta aunque otra parte esté dañada.
+	var mix := Ajustes.limpiar({"mazo": "roto", "rival": "rival2", "dificultad": "normal"})
+	ok(mix["mazo"] == ini and mix["rival"] == "rival2" and mix["dificultad"] == "normal", "Solo se repone la parte dañada")
+
+	var ruta := "user://prueba_ajustes.json"
+	Ajustes.guardar(mine, ruta)
+	ok(Ajustes.cargar(ruta) == mine, "Guardar y cargar devuelve lo mismo")
+	for basura in ["", "esto no es json {{{", "[1,2,3]", "null"]:
+		var fa := FileAccess.open(ruta, FileAccess.WRITE)
+		fa.store_string(basura)
+		fa.close()
+		ok(Ajustes.cargar(ruta) == def, "Archivo con basura vuelve a los de por defecto: '%s'" % basura)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ruta))
+	ok(Ajustes.cargar(ruta) == def, "Sin archivo guardado se usan los de por defecto")
