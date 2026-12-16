@@ -13,7 +13,7 @@ enum St { CIRCLE, APPROACH, WINDUP, RECOVER, RETREAT, DODGE, STUN, SP_CHARGE, SP
 
 
 class Fighter:
-	var side: int                      # 0 = jugador (Voltrion), 1 = rival (Pantorma)
+	var side: int                      # 0 = jugador (Voltrion), 1 = rival
 	var cfg: Dictionary
 	var hp: float
 	var hp_max: float
@@ -30,6 +30,9 @@ class Fighter:
 	var haste_mult := 1.0
 	var stun_t := 0.0
 	var counter_t := 0.0
+	var weak_t := 0.0                  # "debilitado": hace menos daño
+	var weak_mult := 1.0
+	var broken_t := 0.0                # "quebrado": no puede curarse ni protegerse
 	var dodge_dir := Vector2.ZERO
 	var dash_from := Vector2.ZERO
 	var atk_side := 1.0                # por qué lado ataca (-1 izquierda, 1 derecha)
@@ -49,8 +52,16 @@ var winner := -1                       # 0 jugador, 1 rival
 var furia := false
 var events: Array[Dictionary] = []
 
+# Lo elegido antes de pelear
+var rival_id := ""
+var dif_id := ""
+var rcfg: Dictionary = {}              # números del Cruzante rival
+var dif: Dictionary = {}               # multiplicadores del nivel de dificultad
+
 # Jugador
 var energy := 0.0
+var channel_t := 0.0                   # Canalizar: la energía se recarga más rápido
+var channel_mult := 1.0
 var hand: Array[String] = []
 var queue: Array[String] = []
 
@@ -65,16 +76,34 @@ var rival_pending_total := 1.0
 var stats := {"glifos": 0, "dano_glifos": 0.0, "bloqueado": 0.0, "devuelto": 0.0}
 
 
-func _init(seed_value: int = -1) -> void:
+## `setup` dice contra quién, en qué nivel y con qué mazo:
+##   {"rival": "pantorma", "dificultad": "facil", "mazo": [8 Glifos]}
+## Lo que falte (o no exista) se rellena con lo primero de balance.gd.
+func _init(seed_value: int = -1, setup: Dictionary = {}) -> void:
 	if seed_value < 0:
 		rng.randomize()
 	else:
 		rng.seed = seed_value
-	f = [_make(0, Balance.VOLTRION), _make(1, Balance.PANTORMA)]
+	rival_id = String(setup.get("rival", ""))
+	if not Balance.RIVALES.has(rival_id):
+		rival_id = Balance.RIVALES_ORDEN[0]
+	dif_id = String(setup.get("dificultad", ""))
+	if not Balance.DIFICULTAD.has(dif_id):
+		dif_id = Balance.DIFICULTAD_ORDEN[0]
+	rcfg = Balance.RIVALES[rival_id]["cruzante"]
+	dif = Balance.DIFICULTAD[dif_id]
+	f = [_make(0, Balance.VOLTRION), _make(1, Balance.RIVALES[rival_id]["kodex"])]
 	energy = float(Balance.ENERGIA["inicial"])
 	var deck: Array[String] = []
-	for c in Balance.MAZO:
-		deck.append(c)
+	var chosen: Variant = setup.get("mazo", [])
+	if chosen is Array:
+		for c in chosen:
+			if Balance.GLIFOS.has(String(c)):
+				deck.append(String(c))
+	if deck.size() <= Balance.MANO:
+		deck.clear()
+		for c in Balance.MAZO_INICIAL:
+			deck.append(c)
 	_shuffle(deck)
 	# El Remate nunca sale en la primera mano: es el golpe para cerrar, no para abrir.
 	for i in mini(Balance.MANO, deck.size()):
@@ -86,12 +115,12 @@ func _init(seed_value: int = -1) -> void:
 	for i in Balance.MANO:
 		hand.append(deck.pop_front())
 	queue = deck
-	for c in Balance.RIVAL["mazo"]:
+	for c in rcfg["mazo"]:
 		rival_queue.append(c)
 	_shuffle(rival_queue)
 	if rival_queue.size() > 1 and rival_queue[0] == "remate":
 		rival_queue.append(rival_queue.pop_front())
-	rival_cd = float(Balance.RIVAL["primera_espera"])
+	rival_cd = float(rcfg["primera_espera"]) * float(dif["espera"])
 
 
 func _make(side: int, cfg: Dictionary) -> Fighter:
@@ -154,7 +183,11 @@ func step(dt: float) -> void:
 	if not furia and furia_mult() > 1.0:
 		furia = true
 		events.append({"type": "furia"})
-	energy = minf(float(Balance.ENERGIA["max"]), energy + float(Balance.ENERGIA["recarga_por_seg"]) * dt)
+	var recarga := float(Balance.ENERGIA["recarga_por_seg"])
+	if channel_t > 0.0:
+		recarga *= channel_mult
+		channel_t = maxf(0.0, channel_t - dt)
+	energy = minf(float(Balance.ENERGIA["max"]), energy + recarga * dt)
 	_step_rival(dt)
 	for x in f:
 		_step_fighter(x, f[1 - x.side], dt)
@@ -185,7 +218,7 @@ func _separate(dt: float) -> void:
 # ----------------------------------------------------------- Cruzante rival --
 
 func _step_rival(dt: float) -> void:
-	var r: Dictionary = Balance.RIVAL
+	var r: Dictionary = rcfg
 	if rival_pending != "":
 		rival_pending_t -= dt
 		if rival_pending_t <= 0.0:
@@ -193,7 +226,7 @@ func _step_rival(dt: float) -> void:
 			rival_pending = ""
 			events.append({"type": "glyph", "side": 1, "id": id})
 			_apply_glyph(1, id, r["glifos"][id])
-			rival_cd = rng.randf_range(float(r["espera_min"]), float(r["espera_max"]))
+			rival_cd = rng.randf_range(float(r["espera_min"]), float(r["espera_max"])) * float(dif["espera"])
 		return
 	rival_cd -= dt
 	if rival_cd > 0.0:
@@ -211,7 +244,7 @@ func _step_rival(dt: float) -> void:
 		rival_cd = 1.0
 		return
 	rival_pending = id2
-	rival_pending_total = float(r["aviso_remate"]) if id2 == "remate" else float(r["aviso"])
+	rival_pending_total = (float(r["aviso_remate"]) if id2 == "remate" else float(r["aviso"])) * float(dif["aviso"])
 	rival_pending_t = rival_pending_total
 	events.append({"type": "telegraph", "id": id2, "t": rival_pending_total})
 
@@ -221,6 +254,10 @@ func _step_rival(dt: float) -> void:
 func _apply_glyph(side: int, id: String, g: Dictionary) -> void:
 	var own := f[side]
 	var foe := f[1 - side]
+	# Un Kódex "quebrado" no puede protegerse ni curarse: el Glifo se pierde.
+	if own.broken_t > 0.0 and id in ["escudo", "curar", "contraataque"]:
+		events.append({"type": "fizzle", "who": side, "id": id})
+		return
 	match id:
 		"rayo":
 			_deal(own, foe, float(g["dano"]), "rayo")
@@ -243,16 +280,44 @@ func _apply_glyph(side: int, id: String, g: Dictionary) -> void:
 			if weak:
 				dmg *= float(g["mult_si_debil"])
 			_deal(own, foe, dmg, "remate", weak and float(g["mult_si_debil"]) > 1.0)
+		"drenar":
+			var before := foe.hp
+			_deal(own, foe, float(g["dano"]), "drenar")
+			var got := (before - foe.hp) * float(g["cura_mult"])
+			if got > 0.0 and own.state != St.KO:
+				var amt2 := minf(own.hp_max - own.hp, got)
+				own.hp += amt2
+				events.append({"type": "heal", "who": side, "amt": amt2})
+		"sobrecarga":
+			own.special = minf(100.0, own.special + float(g["especial"]))
+			if own.state == St.CIRCLE:
+				own.atk_cd = minf(own.atk_cd, 0.25)   # lo suelta enseguida
+		"debilitar":
+			foe.weak_t = float(g["duracion"])
+			foe.weak_mult = float(g["mult"])
+		"quebrar":
+			foe.shield_t = 0.0
+			foe.haste_t = 0.0
+			foe.counter_t = 0.0
+			foe.broken_t = float(g["duracion"])
+		"canalizar":
+			channel_t = float(g["duracion"])
+			channel_mult = float(g["mult"])
 
 
 # ------------------------------------------------------------ Daño y estados --
 
-## Único sitio donde se quita vida. `kind`: basic, special, rayo, remate, counter.
+## Único sitio donde se quita vida. `kind`: basic, special, rayo, remate, drenar, counter.
 func _deal(src: Fighter, dst: Fighter, amount: float, kind: String, big := false) -> void:
 	if over or dst.state == St.KO:
 		return
 	amount *= furia_mult()
-	var from_glyph := kind == "rayo" or kind == "remate"
+	if kind != "counter":
+		if src.weak_t > 0.0:
+			amount *= src.weak_mult          # debilitado
+		if src.side == 1:
+			amount *= float(dif["dano"])     # nivel de dificultad
+	var from_glyph := kind in ["rayo", "remate", "drenar"]
 	if kind != "counter" and dst.counter_t > 0.0:
 		dst.counter_t = 0.0
 		var cg: Dictionary = Balance.GLIFOS["contraataque"]
@@ -316,6 +381,8 @@ func _step_fighter(x: Fighter, o: Fighter, dt: float) -> void:
 	x.shield_t = maxf(0.0, x.shield_t - dt)
 	x.haste_t = maxf(0.0, x.haste_t - dt)
 	x.counter_t = maxf(0.0, x.counter_t - dt)
+	x.weak_t = maxf(0.0, x.weak_t - dt)
+	x.broken_t = maxf(0.0, x.broken_t - dt)
 	if x.state == St.KO:
 		return
 	x.t += dt

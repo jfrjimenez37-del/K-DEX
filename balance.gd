@@ -28,10 +28,26 @@ const ENERGIA := {
 
 const MANO := 3                    # cuántos Glifos tienes a la vista
 
-## Tu mazo. Se baraja al empezar. Al lanzar un Glifo va al fondo del mazo.
-const MAZO := [
+## El mazo con el que empiezas (lo puedes cambiar en el juego, en "Cambiar mazo").
+## Se baraja al empezar la pelea. Al lanzar un Glifo va al fondo del mazo.
+const MAZO_INICIAL := [
 	"rayo", "rayo", "escudo", "curar",
 	"acelerar", "aturdir", "contraataque", "remate",
+]
+
+## Reglas para armar el mazo.
+const MAZO_REGLAS := {
+	"tamano": 8,                   # cuántas cartas lleva el mazo
+	"copias_max": 2,               # cuántas veces se puede repetir un Glifo
+	"unicos": ["remate"],          # Glifos que solo se pueden llevar una vez
+}
+
+## En qué orden salen los Glifos en la pantalla de armar el mazo.
+const GLIFOS_ORDEN := [
+	"rayo", "escudo", "curar",
+	"acelerar", "aturdir", "contraataque",
+	"drenar", "sobrecarga", "debilitar",
+	"quebrar", "canalizar", "remate",
 ]
 
 
@@ -64,6 +80,29 @@ const GLIFOS := {
 		"devuelve_mult": 1.5,      # devuelve el daño multiplicado por esto
 		"tambaleo": 0.8,           # y deja al atacante aturdido este tiempo
 	},
+	"drenar": {
+		"nombre": "Drenar", "costo": 4,
+		"dano": 30,
+		"cura_mult": 1.0,          # Voltrion se cura el daño hecho multiplicado por esto
+	},
+	"sobrecarga": {
+		"nombre": "Sobrecarga", "costo": 3,
+		"especial": 100.0,         # cuánto sube la barra de Especial (la barra llega a 100)
+	},
+	"debilitar": {
+		"nombre": "Debilitar", "costo": 3,
+		"duracion": 6.0,
+		"mult": 0.5,               # 0.5 = el rival hace la mitad de daño (golpes y Glifos)
+	},
+	"quebrar": {
+		"nombre": "Quebrar", "costo": 2,
+		"duracion": 6.0,           # le quita Escudo y Acelerar, y este tiempo no puede curarse ni protegerse
+	},
+	"canalizar": {
+		"nombre": "Canalizar", "costo": 1,
+		"duracion": 6.0,
+		"mult": 2.0,               # 2.0 = la energía se recarga al doble
+	},
 	"remate": {
 		"nombre": "Remate", "costo": 7,
 		"dano": 120,
@@ -92,7 +131,7 @@ const VOLTRION := {
 }
 
 
-## ------------------------------------------------ PANTORMA (Kódex rival) ---
+## ---------------------------------------------- PANTORMA (Kódex rival 1) ---
 const PANTORMA := {
 	"nombre": "Pantorma",
 	"vida": 1000,
@@ -111,10 +150,10 @@ const PANTORMA := {
 }
 
 
-## ------------------------------------------------- EL CRUZANTE RIVAL -------
-## Lanza un Glifo cada cierto tiempo. Antes de lanzarlo aparece un aviso
-## en pantalla para que puedas reaccionar.
-const RIVAL := {
+## ------------------------------------- EL CRUZANTE DE PANTORMA ------------
+## Cada rival tiene su Cruzante. Lanza un Glifo cada cierto tiempo. Antes de
+## lanzarlo aparece un aviso en pantalla para que puedas reaccionar.
+const CRUZANTE_PANTORMA := {
 	"primera_espera": 5.0,         # cuándo lanza su primer Glifo
 	"espera_min": 6.5,             # después lanza uno cada 6.5 a 8.5 segundos
 	"espera_max": 8.5,
@@ -132,3 +171,72 @@ const RIVAL := {
 		"remate": {"dano": 170, "mult_si_debil": 1.0, "vida_debil": 0.30},
 	},
 }
+
+
+## ------------------------------------------- RIVAL 2 (Kódex provisional) ---
+## Pelea al revés que Pantorma: lento, resistente, pega poco pero fuerte.
+## El nombre y el dibujo son provisionales hasta tener el Kódex del anime.
+const RIVAL2 := {
+	"nombre": "Rival 2",
+	"vida": 1500,
+	"dano_min": 45, "dano_max": 60,
+	"ataque_cada_min": 1.8, "ataque_cada_max": 2.4,
+	"critico_prob": 0.10, "critico_mult": 1.5,
+	"esquiva_prob": 0.0,                     # no esquiva nunca
+	"velocidad": 250.0,
+	"especial_nombre": "Golpe Sísmico",
+	"especial_dano": 180,
+	"especial_carga": 1.4,                   # carga lenta: fácil de cortar con Aturdir
+	"especial_por_seg": 2.0,
+	"especial_por_golpe": 14.0,
+	"especial_por_recibir": 4.0,
+	"especial_tras_corte": 30.0,
+}
+
+## Su Cruzante lo protege: Escudo y Curar seguido.
+const CRUZANTE_RIVAL2 := {
+	"primera_espera": 5.0,
+	"espera_min": 6.5,
+	"espera_max": 8.5,
+	"aviso": 1.0,
+	"aviso_remate": 1.5,
+	"curar_solo_bajo": 0.85,
+	"mazo": ["escudo", "curar", "rayo", "escudo", "curar", "remate"],
+	"glifos": {
+		"rayo": {"dano": 70},
+		"escudo": {"duracion": 3.5},
+		"curar": {"porcentaje": 0.12},
+		"remate": {"dano": 150, "mult_si_debil": 1.0, "vida_debil": 0.30},
+	},
+}
+
+
+## ---------------------------------------------------------- LOS RIVALES ----
+## Para añadir un rival: sus números de Kódex, los de su Cruzante y una línea aquí.
+const RIVALES := {
+	"pantorma": {
+		"estilo": "Rápida y esquiva",
+		"kodex": PANTORMA,
+		"cruzante": CRUZANTE_PANTORMA,
+	},
+	"rival2": {
+		"estilo": "Lento y resistente",
+		"kodex": RIVAL2,
+		"cruzante": CRUZANTE_RIVAL2,
+	},
+}
+const RIVALES_ORDEN := ["pantorma", "rival2"]
+
+
+## ---------------------------------------------------------- DIFICULTAD -----
+## Cada nivel multiplica tres cosas del rival:
+##   dano   -> cuánto pega (golpes, Especial y Glifos). 1.2 = 20% más.
+##   espera -> cada cuánto lanza Glifos su Cruzante. 0.8 = 20% más seguido.
+##   aviso  -> cuánto dura el aviso rojo. 0.7 = 30% menos tiempo para reaccionar.
+## "Fácil" deja todo en 1.0: es la pelea original.
+const DIFICULTAD := {
+	"facil": {"nombre": "Fácil", "dano": 1.0, "espera": 1.0, "aviso": 1.0},
+	"normal": {"nombre": "Normal", "dano": 1.15, "espera": 0.85, "aviso": 0.85},
+	"dificil": {"nombre": "Difícil", "dano": 1.3, "espera": 0.7, "aviso": 0.7},
+}
+const DIFICULTAD_ORDEN := ["facil", "normal", "dificil"]
